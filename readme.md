@@ -109,6 +109,9 @@ printf 'sk-aitunnel-...\n' > ~/.config/crush/aitunnel.key
 vim ~/.config/crush/crush.json
 ```
 
+<details>
+<summary><b>crush.json</b></summary>
+
 ```json
 {
   "$schema": "https://charm.land",
@@ -168,3 +171,97 @@ vim ~/.config/crush/crush.json
   }
 }
 ```
+
+</details>
+
+## Windows Terminal
+<https://learn.microsoft.com/windows/terminal/>
+
+
+<details>
+<summary><b>settings.json</b></summary>
+
+```json
+{
+  "keybindings": [
+    {
+      "id": "Terminal.ToggleFullscreen",
+      "keys": "shift+f11"
+    },
+    {
+      "id": "Terminal.ToggleFocusMode",
+      "keys": "shift+f12"
+    },
+    {
+      "id": "Terminal.OpenSettingsFile",
+      "keys": "ctrl+comma"
+    },
+    {
+      "id": "unbound",
+      "keys": "shift+up"
+    },
+    {
+      "id": "unbound",
+      "keys": "shift+down"
+    },
+    {
+      "id": "unbound",
+      "keys": "shift+pgup"
+    },
+    {
+      "id": "unbound",
+      "keys": "shift+pgdn"
+    },
+    {
+      "id": "unbound",
+      "keys": "f1"
+    },
+    {
+      "id": "unbound",
+      "keys": "f2"
+    },
+    {
+      "id": "unbound",
+      "keys": "f3"
+    },
+    {
+      "id": "unbound",
+      "keys": "f4"
+    },
+    {
+      "id": "unbound",
+      "keys": "f5"
+    },
+    {
+      "id": "unbound",
+      "keys": "f6"
+    },
+    {
+      "id": "unbound",
+      "keys": "f9"
+    },
+    {
+      "id": "unbound",
+      "keys": "f7"
+    },
+    {
+      "id": "unbound",
+      "keys": "f8"
+    },
+    {
+      "id": "unbound",
+      "keys": "f10"
+    },
+    {
+      "id": "unbound",
+      "keys": "f11"
+    },
+    {
+      "id": "unbound",
+      "keys": "f12"
+    }
+  ]
+}
+```
+
+</details>
