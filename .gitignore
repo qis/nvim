@@ -1,0 +1,11 @@
+/*
+.*
+!/lua/
+!/.crushrc
+!/.editorconfig
+!/.gitattributes
+!/.gitignore
+!/.luarc.json
+!/crush.md
+!/init.lua
+!/readme.md

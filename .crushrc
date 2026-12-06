@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Crush configuration for this project.
+
+# The ACE toolchain is hard-coded at ${ACE:-/opt/ace} in init.lua and is not on
+# PATH by default; mirror that here so Crush runs the same binaries.
+export PATH="${ACE:-/opt/ace}/bin:$PATH"
+
+root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+
+lua_ls="$(command -v lua-language-server)"
+if [ -z "$lua_ls" ]; then
+  lua_ls="$HOME/.local/share/nvim/lua-language-server/bin/lua-language-server"
+fi
+
+lsp add lua_ls \
+  --command "$lua_ls" \
+  --filetypes lua \
+  --root-markers .git --root-markers .luarc.json
+
+option context-path "$root/crush.md"

@@ -1,0 +1,170 @@
+# NeoVim
+Requirements:
+
+```sh
+# Debian/Ubuntu
+sudo apt install neovim fzf ripgrep tree-sitter-cli jq
+
+# FreeBSD
+doas pkg install neovim fzf ripgrep tree-sitter-cli jq
+```
+
+## Edit
+Select block with `C-V` and press `:` to:
+* search with `s/foo/bar/g` (or `/gc` to confirm each replacement)
+* sort lines with `sort` (or `sort n` for natural sort, or `sort!` to reverse)
+
+## Leader
+The `<Leader>` key `\` opens a cheat sheet popup.
+
+## General
+| Mode | Key         | Action
+|------|-------------|-----------------------------
+| n    | `u`/`U`     | Undo/Redo
+| ni   | `S-󰄿`/`S-󰄼` | Scroll half-page
+| niv  | `S-󰅃`/`S-󰅀` | Move line up/down
+| nivt | `C-󰅃`/`C-󰅀` | Scroll one line up/down
+| ni   | `A-󰅁`/`A-󰅂` | Previous/next buffer tab
+| ni   | `A-󰅃`/`A-󰅀` | Move buffer tab left/right
+| ni   | `C-l`       | Clear search highlights
+| n    | `Esc`       | Close popup
+| i    | `Ins`       | Paste
+
+## Navigation
+| Mode | Key         | Action
+|------|-------------|-----------------------------
+| n    | `]d` / `[d` | Next/previous diagnostic
+| n    | `]c` / `[c` | Next/previous git change
+| n    | `]f` / `[f` | Next/previous file
+| n    | `]b` / `[b` | Next/previous buffer
+| n    | `]]` / `[[` | Next/previous section
+| n    | `]q` / `[q` | Next/previous quickfix entry
+| n    | `]t` / `[t` | Next/previous tag
+
+## Build & Debug
+| Mode | Key         | Action
+|------|-------------|-----------------------------
+| nt   | `  F1 `     | Previous quickfix entry
+| nt   | `  F2 `     | Next quickfix entry
+| nt   | `  F3 `     | Toggle quickfix window
+| nt   | `  F4 `     | Toggle terminal window
+| n    | `  F5 `     | Debug / Continue
+| n    | `S-F5 `     | Stop debugging
+| n    | `  F6 `     | Launch without debugging
+| n    | `  F7 `     | Build current target
+| n    | `S-F7 `     | Build all
+| n    | `  F8 `     | Run to cursor
+| n    | `  F9 `     | Step out
+| n    | `  F10`     | Step over
+| n    | `  F11`     | Step into
+| n    | `  F12`     | Go to definition
+| n    | `S-F12`     | Find all references
+
+## Ace
+This project supports the [ace](https://hub.mos.ru/qis/ace) toolchain.
+* See [cpp](cpp) for a basic project layout and configuration.
+
+## Node & NPM
+<https://nodejs.org/en/download>
+
+```sh
+# Debian/Ubuntu
+sudo rm -rf /opt/node; sudo mkdir -p /opt/node
+wget -O node.tar.xz https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.xz
+sudo tar xf node.tar.xz -C /opt/node --strip-components=1 && rm -f node.tar.xz
+
+sudo tee /etc/profile.d/node.sh >/dev/null <<'EOF'
+export PATH="~/.local/npm/bin:/opt/node/bin:${PATH}"
+EOF
+
+sudo chmod 0755 /etc/profile.d/node.sh
+. /etc/profile.d/node.sh
+
+# FreeBSD
+doas pkg install node npm
+
+# Common
+npm config set prefix '~/.local/npm'
+mkdir -p ~/.local/npm/bin
+npm install -g npm@latest
+```
+
+## Crush
+<https://github.com/charmbracelet/crush>
+
+```sh
+# Debian/Ubuntu
+npm install -g @charmland/crush
+
+# FreeBSD
+doas pkg install crush
+
+# Common
+crush --version
+mkdir -p ~/.config/crush
+
+install -m 600 /dev/null ~/.config/crush/aitunnel.key
+printf 'sk-aitunnel-...\n' > ~/.config/crush/aitunnel.key
+
+vim ~/.config/crush/crush.json
+```
+
+```json
+{
+  "$schema": "https://charm.land",
+  "options": {
+    "tui": {
+      "compact_mode": true
+    }
+  },
+  "models": {
+    "large": {
+      "model": "deepseek-v4.1-flash-1017",
+      "provider": "aitunnel"
+    },
+    "small": {
+      "model": "deepseek-v4-flash-0731",
+      "provider": "aitunnel"
+    }
+  },
+  "providers": {
+    "aitunnel": {
+      "api_key": "$(cat ~/.config/crush/aitunnel.key)",
+      "base_url": "https://api.aitunnel.ru/v1",
+      "models": [
+        {
+          "context_window": 1048576,
+          "default_max_tokens": 8192,
+          "id": "deepseek-v4-flash-0731",
+          "name": "DeepSeek V4 Flash 0731",
+          "reasoning": {
+            "thinking": "never"
+          }
+        },
+        {
+          "context_window": 1048576,
+          "default_max_tokens": 32768,
+          "id": "deepseek-v4.1-flash-1017",
+          "name": "DeepSeek V4.1 Flash 1017",
+          "reasoning": {
+            "thinking": "toggleable"
+          },
+          "reasoning_effort": "medium"
+        },
+        {
+          "context_window": 1048576,
+          "default_max_tokens": 32768,
+          "id": "deepseek-v4-pro",
+          "name": "DeepSeek V4 Pro",
+          "reasoning": {
+            "thinking": "toggleable"
+          },
+          "reasoning_effort": "high"
+        }
+      ],
+      "name": "AITUNNEL",
+      "type": "openai-compat"
+    }
+  }
+}
+```
