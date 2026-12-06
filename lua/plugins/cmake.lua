@@ -274,6 +274,7 @@ vim.keymap.set("n", "<Leader>csc", function() cmake.select_configure_preset() en
 vim.keymap.set("n", "<Leader>csb", function() cmake.select_build_target(false) end)
 vim.keymap.set("n", "<Leader>csd", function() cmake.select_launch_target(false) end)
 vim.keymap.set("n", "<Leader>x", function()
+  if dap.session() then dap.terminate() end
   cmake.stop_executor()
   cmake.stop_runner()
 end)
