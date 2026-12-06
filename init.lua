@@ -127,12 +127,11 @@ end
 vim.keymap.set("n", "U", "<C-r>")
 vim.keymap.set("n", "<Insert>", '"*p')
 
-vim.keymap.set({ "n", "i" }, "<Home>", function()
-  if vim.fn.col(".") <= vim.fn.indent(vim.fn.line(".")) + 1 then
-    vim.api.nvim_win_set_cursor(0, { vim.fn.line("."), 0 })
-  else
-    vim.cmd("normal! ^")
-  end
+vim.keymap.set({ "n", "i", "v" }, "<Home>", function()
+  local cursor = vim.api.nvim_win_get_cursor(0)
+  local indent = vim.fn.indent(cursor[1])
+  cursor[2] = cursor[2] <= indent and 0 or indent
+  vim.api.nvim_win_set_cursor(0, cursor)
 end)
 
 vim.keymap.set("i", "<Insert>", function()
@@ -143,6 +142,39 @@ vim.keymap.set("i", "<Insert>", function()
 end)
 
 vim.keymap.set("i", "<A-d>", "<C-o>dw")
+
+local function delete_word(forward)
+  local row, col = unpack(vim.api.nvim_win_get_cursor(0))
+  local text = vim.api.nvim_get_current_line()
+  local from, to
+  if forward then
+    local start = text:find("[%w_]", col + 1)
+    if start then
+      from, to = col, select(2, text:find("[%w_]+", start))
+    elseif col < #text then
+      from, to = col, select(2, text:find("[^%w_]+", col + 1))
+    else
+      return
+    end
+  else
+    if col == 0 then return end
+    local head = text:sub(1, col)
+    local word = head:gsub("[^%w_]+$", "")
+    local start = word:find("[%w_]+$")
+    if start then
+      from, to = start - 1, col
+    else
+      local separator = head:find("[^%w_]+$")
+      if not separator then return end
+      from, to = separator - 1, col
+    end
+  end
+  vim.api.nvim_buf_set_text(0, row - 1, from, row - 1, to, {})
+  vim.api.nvim_win_set_cursor(0, { row, from })
+end
+
+vim.keymap.set("i", "<C-Del>", function() delete_word(true) end)
+vim.keymap.set("i", "<C-Backspace>", function() delete_word(false) end)
 vim.keymap.set("n", "<C-l>", "<cmd>nohlsearch<CR>")
 vim.keymap.set("i", "<C-l>", "<C-o><cmd>nohlsearch<CR>")
 vim.keymap.set({ "n", "v" }, "<C-Up>", "<C-y>")
