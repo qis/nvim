@@ -109,6 +109,14 @@ printf 'sk-aitunnel-...\n' > ~/.config/crush/aitunnel.key
 vim ~/.config/crush/crush.json
 ```
 
+<!--
+```sh
+# Update
+npm install -g @charmland/crush@latest  # or: npm update -g @charmland/crush
+npm ls -g --depth=0 | rg crush          # verify the version changed
+```
+-->
+
 <details>
 <summary><b>crush.json</b></summary>
 
