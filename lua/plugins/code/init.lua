@@ -43,6 +43,9 @@ vim.api.nvim_create_autocmd("LspAttach", {
     vim.keymap.set("n", "<Leader><Leader>", function()
       vim.lsp.buf.hover({ border = "rounded", max_width = 80 })
     end, { buffer = args.buf })
+    vim.keymap.set("n", "K", function()
+      vim.lsp.buf.hover({ border = "rounded", max_width = 76 })
+    end, { buffer = args.buf, desc = "Hover" })
     vim.keymap.set("n", "<Leader>r", vim.lsp.buf.rename, { buffer = args.buf })
     -- Format
     vim.keymap.set("n", "<Leader>ff", function()
