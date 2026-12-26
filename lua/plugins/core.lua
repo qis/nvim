@@ -26,14 +26,10 @@ bootstrap("https://github.com/stevearc/overseer.nvim")
 
 bootstrap("https://github.com/hrsh7th/nvim-cmp")
 bootstrap("https://github.com/hrsh7th/cmp-nvim-lsp")
-
-bootstrap("https://github.com/MunifTanjim/nui.nvim")
-bootstrap("https://github.com/nvim-lua/plenary.nvim")
 bootstrap("https://github.com/Civitasv/cmake-tools.nvim")
 
-bootstrap("https://github.com/nvim-neotest/nvim-nio")
 bootstrap("https://github.com/mfussenegger/nvim-dap")
-bootstrap("https://github.com/rcarriga/nvim-dap-ui")
+bootstrap("https://github.com/igorlfs/nvim-dap-view")
 
 -- Icons
 vim.cmd.packadd("nvim-web-devicons")
@@ -71,7 +67,7 @@ require("bufferline").setup({
         return false
       end
       local name = vim.api.nvim_buf_get_name(bufnr)
-      if name:find("dap%-terminal", 1, true) or name:find("dap%-repl", 1, true) then
+      if name:find("dap-terminal", 1, true) or name:find("dap-repl", 1, true) then
         return false
       end
       return true
@@ -204,7 +200,6 @@ require("heirline").setup({
 })
 
 -- Treesitter
-bootstrap("https://github.com/nvim-treesitter/nvim-treesitter")
 vim.cmd.packadd("nvim-treesitter")
 
 vim.treesitter.language.register("json5", "json")

@@ -68,7 +68,6 @@ end
 vim.api.nvim_set_hl(0, "FzfLuaCursor", { bg = "none", fg = "none" })
 
 local M = {
-  buffers = fzf.buffers,
   dap_breakpoints = fzf.dap_breakpoints,
   diagnostics_document = fzf.diagnostics_document,
   diagnostics_workspace = fzf.diagnostics_workspace,

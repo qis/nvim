@@ -24,6 +24,8 @@ vim.opt.updatetime = 300
 vim.opt.winblend = 0
 vim.opt.wrap = true
 
+vim.lsp.log.set_level("off")
+
 vim.opt.fileencoding = "utf-8"
 vim.opt.fileformats = "unix,dos"
 vim.opt.ignorecase = true
@@ -48,12 +50,15 @@ vim.api.nvim_create_autocmd("BufWinEnter", {
 -- Plugins
 require("plugins.core")
 
--- Files
+-- Startup
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
 vim.api.nvim_create_autocmd("VimEnter", {
   once = true,
   callback = function()
+    if vim.fn.filereadable(vim.uv.cwd() .. "/CMakeLists.txt") == 1 then
+      vim.defer_fn(function() require("plugins.cmake") end, 0)
+    end
     local tree_dir = nil
     for _, buf in ipairs(vim.api.nvim_list_bufs()) do
       local name = vim.api.nvim_buf_get_name(buf)
@@ -102,15 +107,6 @@ vim.api.nvim_create_autocmd("FileType", {
       require("plugins.code.cpp")
     end, 0)
   end,
-})
-
-vim.api.nvim_create_autocmd("VimEnter", {
-  once = true,
-  callback = function()
-    if vim.fn.filereadable(vim.uv.cwd() .. "/CMakeLists.txt") == 1 then
-      vim.defer_fn(function() require("plugins.cmake") end, 0)
-    end
-  end
 })
 
 -- Keymaps
@@ -227,19 +223,25 @@ vim.keymap.set("n", "<Leader>q", function()
   end
 end)
 
-vim.keymap.set({ "n", "t" }, "<F4>", require('plugins.core').toggle_shell)
+vim.keymap.set({ "n", "t" }, "<F4>", require("plugins.core").toggle_shell)
 
 vim.keymap.set("n", "<Leader>/", "/\\C")
 vim.keymap.set("v", "<Leader>s", '"zy/\\V<C-r>z<CR>')
 vim.keymap.set("v", "<Leader>S", '"zy/\\C\\V<C-r>z<CR>')
 
 vim.keymap.set("n", "<Esc>", function()
+  local closed = false
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     if vim.api.nvim_win_get_config(win).relative ~= "" then
       vim.api.nvim_win_close(win, false)
+      closed = true
     end
   end
-  pcall(vim.cmd, "cclose")
+  if vim.fn.getqflist({ winid = 1 }).winid ~= 0 then
+    vim.cmd("cclose")
+    closed = true
+  end
+  if not closed and _G.cmake then pcall(function() require("dap-view").close() end) end
 end)
 
 -- Search
@@ -293,6 +295,7 @@ require("which-key").setup({
       { pattern = "output", icon = " ", color = "green" },
       { pattern = "stop", icon = " ", color = "green" },
       { pattern = "breakpoint", icon = " ", color = "orange" },
+      { pattern = "watch", icon = " ", color = "orange" },
     },
   },
   triggers = {
@@ -308,13 +311,16 @@ require("which-key").setup({
   },
 })
 
+local cmake_project = vim.fn.filereadable(vim.uv.cwd() .. "/CMakeLists.txt") == 1
+
 require("which-key").add({
   { "<Leader>\\",  desc  = "Info" },
   { "<Leader>q",   desc  = "Close" },
   { "<Leader>e",   desc  = "Files" },
   { "<Leader>/",   desc  = "Find (Case)" },
   { "<Leader>r",   desc  = "Rename Symbol" },
-  { "<Leader>b",   desc  = "Toggle Breakpoint" },
+  { "<Leader>b",   desc  = "Toggle Breakpoint", hidden = not cmake_project },
+  { "<Leader>w",   desc  = "Toggle Watcher", hidden = not cmake_project },
   { "<Leader>d",   group = "Diagnostics 󰅂" },
   { "<Leader>dd",  desc  = "Line" },
   { "<Leader>da",  desc  = "Buffer" },

@@ -3,14 +3,13 @@ require("plugins.code")
 require("plugins.code.cpp")
 
 vim.cmd.packadd("plenary.nvim")
-vim.cmd.packadd("nvim-nio")
 vim.cmd.packadd("nvim-dap")
-vim.cmd.packadd("nvim-dap-ui")
+vim.cmd.packadd("nvim-dap-view")
 vim.cmd.packadd("cmake-tools.nvim")
 vim.cmd.packadd("overseer.nvim")
 
 local dap = require("dap")
-local dapui = require("dapui")
+local dapview = require("dap-view")
 local cmake = require("cmake-tools")
 
 vim.api.nvim_set_hl(0, "DapBreakpointSign", { fg = "#f7768e" })
@@ -20,34 +19,270 @@ vim.fn.sign_define("DapBreakpoint", { text = "", texthl = "DapBreakpointSign"
 vim.fn.sign_define("DapStopped", { text = "", texthl = "DapStoppedSign", linehl = "", numhl = "" })
 vim.fn.sign_define("DapBreakpointRejected", { text = "", texthl = "DapBreakpointRejectedSign", linehl = "", numhl = "" })
 
-dapui.setup({
-  layouts = {
-    {
-      elements = {
-        { id = "scopes",      size = 0.25 },
-        { id = "breakpoints", size = 0.25 },
-        { id = "stacks",      size = 0.25 },
-        { id = "watches",     size = 0.25 },
-      },
-      size = 40,
-      position = "left",
-    },
-    {
-      elements = {
-        { id = "console", size = 0.5 },
-        { id = "repl",    size = 0.5 },
-      },
-      size = 10,
-      position = "bottom",
+dapview.setup({
+  winbar = {
+    sections = { "repl", "scopes", "threads", "breakpoints", "watches" },
+    default_section = "repl",
+    base_sections = {
+      repl = { label = "View", keymap = "V" },
     },
   },
-  floating = {
-    border = "rounded",
-  },
+  windows = { size = 0.28, position = "below" },
+  auto_toggle = "open",
 })
-dap.listeners.after.event_initialized["dapui_config"] = function() dapui.open() end
-dap.listeners.before.event_terminated["dapui_config"] = function() dapui.close() end
-dap.listeners.before.event_exited["dapui_config"] = function() dapui.close() end
+
+-- Open the debug window on a given view, and leave it with Esc.
+for _, entry in ipairs({
+  { "v", "repl" },
+  { "s", "scopes" },
+  { "t", "threads" },
+  { "b", "breakpoints" },
+  { "w", "watches" },
+}) do
+  vim.keymap.set("n", "<Leader>v" .. entry[1], function()
+    require("dap-view.state").current_section = entry[2]
+    dapview.open()
+  end)
+end
+
+-- Watch (or unwatch) the expression under the cursor.
+vim.keymap.set("n", "<Leader>w", function()
+  local expr = vim.fn.expand("<cexpr>")
+  if expr == "" then
+    vim.notify("No expression under the cursor", vim.log.levels.INFO)
+    return
+  end
+  dapview.open()
+  vim.schedule(function()
+    local state = require("dap-view.state")
+    if state.watched_expressions[expr] then
+      state.watched_expressions[expr] = nil
+      require("dap-view.views").switch_to_view("watches")
+    else
+      dapview.add_expr(expr)
+    end
+  end)
+end)
+
+
+-- The REPL is a plain prompt buffer, so render lldb's ANSI codes in place:
+-- strip them from the text being written and add highlights for the lines the
+-- buffer reports as changed.
+local sgr_ns = vim.api.nvim_create_namespace("plugins.cmake.dap-sgr")
+local sgr_groups = {}
+local sgr_queue = {}
+
+local function sgr_colour(index)
+  local normal = { "#565f89", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5" }
+  local bright = { "#414868", "#ff7a93", "#b9f27c", "#ff9e64", "#7da6ff", "#bb9af7", "#0db9d7", "#c0caf5" }
+  if index < 8 then
+    return normal[index + 1]
+  elseif index < 16 then
+    return bright[index - 7]
+  elseif index < 232 then
+    local steps = { 0, 95, 135, 175, 215, 255 }
+    local n = index - 16
+    local r, g, b = math.floor(n / 36), math.floor(n % 36 / 6), n % 6
+    return ("#%02x%02x%02x"):format(steps[r + 1], steps[g + 1], steps[b + 1])
+  end
+  local grey = 8 + (index - 232) * 10
+  return ("#%02x%02x%02x"):format(grey, grey, grey)
+end
+
+local function sgr_apply(state, codes)
+  local i = 1
+  while i <= #codes do
+    local code = codes[i]
+    if code == 0 then
+      state.fg, state.bg, state.bold, state.italic, state.underline = nil, nil, nil, nil, nil
+    elseif code == 1 then
+      state.bold = true
+    elseif code == 3 then
+      state.italic = true
+    elseif code == 4 then
+      state.underline = true
+    elseif code == 22 then
+      state.bold = nil
+    elseif code == 23 then
+      state.italic = nil
+    elseif code == 24 then
+      state.underline = nil
+    elseif code >= 30 and code <= 37 then
+      state.fg = sgr_colour(code - 30)
+    elseif code == 39 then
+      state.fg = nil
+    elseif code >= 40 and code <= 47 then
+      state.bg = sgr_colour(code - 40)
+    elseif code == 49 then
+      state.bg = nil
+    elseif code >= 90 and code <= 97 then
+      state.fg = sgr_colour(code - 90 + 8)
+    elseif code >= 100 and code <= 107 then
+      state.bg = sgr_colour(code - 100 + 8)
+    elseif code == 38 or code == 48 then
+      local value
+      if codes[i + 1] == 5 then
+        value, i = sgr_colour(codes[i + 2] or 0), i + 2
+      elseif codes[i + 1] == 2 then
+        value, i = ("#%02x%02x%02x"):format(codes[i + 2] or 0, codes[i + 3] or 0, codes[i + 4] or 0), i + 4
+      end
+      if code == 38 then
+        state.fg = value
+      else
+        state.bg = value
+      end
+    end
+    i = i + 1
+  end
+end
+
+local function sgr_group(state)
+  if not (state.fg or state.bg or state.bold or state.italic or state.underline) then
+    return nil
+  end
+  local key = table.concat({
+    state.fg or "", state.bg or "", state.bold or "", state.italic or "", state.underline or "",
+  }, "|")
+  if not sgr_groups[key] then
+    sgr_groups[key] = "Sgr" .. #sgr_groups
+    vim.api.nvim_set_hl(0, sgr_groups[key], {
+      fg = state.fg,
+      bg = state.bg,
+      bold = state.bold,
+      italic = state.italic,
+      underline = state.underline,
+    })
+  end
+  return sgr_groups[key]
+end
+
+local function sgr_parse(line)
+  local text, spans, state, pos, done = "", {}, {}, 1, 0
+  while true do
+    local start, stop, params = line:find("\27%[([0-9;]*)m", pos)
+    local chunk = line:sub(pos, start and start - 1 or nil)
+    if chunk ~= "" then
+      text = text .. chunk
+      local group = sgr_group(state)
+      if group then spans[#spans + 1] = { from = done, to = #text, group = group } end
+      done = #text
+    end
+    if not start then break end
+    sgr_apply(state, vim.tbl_map(tonumber, vim.split(params, ";", { trimempty = true })))
+    pos = stop + 1
+  end
+  return text, spans
+end
+
+local repl = require("dap.repl")
+local append = repl.append
+
+local function attach(buffer)
+  vim.api.nvim_buf_attach(buffer, false, {
+    on_lines = function(_, buf, _, first, _, last)
+      local spans = table.remove(sgr_queue, 1)
+      if not spans then return end
+      local text = table.concat(vim.api.nvim_buf_get_lines(buf, first, last, false), "\n")
+      local breaks = {}
+      for i = 1, #text do
+        if text:sub(i, i) == "\n" then breaks[#breaks + 1] = i end
+      end
+      local function place(offset)
+        local lines = 0
+        for i, brk in ipairs(breaks) do
+          if offset < brk then break end
+          lines = i
+        end
+        if lines == 0 then return first, offset end
+        return first + lines, offset - breaks[lines]
+      end
+      for _, span in ipairs(spans) do
+        local start_row, start_col = place(span.from)
+        local end_row, end_col = place(span.to)
+        vim.api.nvim_buf_set_extmark(buf, sgr_ns, start_row, start_col, {
+          end_line = end_row,
+          end_col = end_col,
+          hl_group = span.group,
+        })
+      end
+    end,
+  })
+end
+
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "dap-repl",
+  callback = function(args) attach(args.buf) end,
+})
+
+-- Keep the prompt line (the REPL's input) visible.
+local function show_prompt(buf)
+  local win = vim.fn.bufwinid(buf)
+  if win == -1 then return end
+  vim.api.nvim_win_set_cursor(win, { vim.api.nvim_buf_line_count(buf), 0 })
+end
+
+vim.api.nvim_create_autocmd("BufWinEnter", {
+  pattern = "dap-repl",
+  callback = function(args) show_prompt(args.buf) end,
+})
+
+repl.append = function(line, lnum, opts)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].filetype == "dap-repl" then
+      vim.schedule(function() show_prompt(buf) end)
+    end
+  end
+  if not line:find("\27%[") then return append(line, lnum, opts) end
+  local text, spans = sgr_parse((line:gsub("\r\n", "\n"):gsub("\r", "")))
+  sgr_queue[#sgr_queue + 1] = spans
+  append(text, lnum, opts)
+end
+
+
+-- Breakpoints live per session, so remember them by absolute path and restore
+-- them when the file is read.
+local dap_breakpoints = require("dap.breakpoints")
+local breakpoints_path = vim.fn.stdpath("state") .. "/dap-breakpoints.json"
+
+local function save_breakpoints()
+  local saved = {}
+  for bufnr, breakpoints in pairs(dap_breakpoints.get()) do
+    local name = vim.api.nvim_buf_get_name(bufnr)
+    if name ~= "" then
+      saved[name] = vim.tbl_map(function(bp)
+        return {
+          line = bp.line,
+          condition = bp.condition,
+          hitCondition = bp.hitCondition,
+          logMessage = bp.logMessage,
+        }
+      end, breakpoints)
+    end
+  end
+  vim.fn.writefile({ vim.json.encode(saved) }, breakpoints_path)
+end
+
+local function load_breakpoints(bufnr)
+  local name = vim.api.nvim_buf_get_name(bufnr)
+  if name == "" or vim.fn.filereadable(breakpoints_path) == 0 then return end
+  local saved = vim.json.decode(table.concat(vim.fn.readfile(breakpoints_path), "\n"))
+  for _, bp in ipairs(saved[name] or {}) do
+    dap_breakpoints.set({
+      condition = bp.condition,
+      hit_condition = bp.hitCondition,
+      log_message = bp.logMessage,
+    }, bufnr, bp.line)
+  end
+end
+
+vim.api.nvim_create_autocmd("VimLeavePre", { callback = save_breakpoints })
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+  callback = function(args) load_breakpoints(args.buf) end,
+})
+-- The file given on the command line was read before this module loaded.
+for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+  if vim.api.nvim_buf_is_loaded(bufnr) then load_breakpoints(bufnr) end
+end
 
 -- Run output
 local M = {}
@@ -79,16 +314,7 @@ function M.show_run(task)
     task:subscribe("on_complete", vim.schedule_wrap(function()
       local buf = task:get_bufnr()
       if not buf or not vim.api.nvim_buf_is_valid(buf) then return end
-      vim.schedule(function()
-        local lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
-        for i = #lines, 1, -1 do
-          if lines[i]:match("^%[Process exited %d+%]$") then
-            vim.api.nvim_buf_set_lines(buf, i - 1, i, false, {})
-            break
-          end
-        end
-        follow(buf, run.win)
-      end)
+      vim.schedule(function() follow(buf, run.win) end)
     end))
   end
 
@@ -175,6 +401,7 @@ cmake.setup({
   },
   cmake_dap_configuration = {
     type = "lldb",
+    console = "internalConsole",
     request = "launch",
     stopOnEntry = false,
     runInTerminal = false,
@@ -219,24 +446,54 @@ local function refresh_configuration()
   end
 end
 
-local function select_build_configuration(types)
+local function select_build_configuration(types, after)
   vim.ui.select(types, { prompt = "Select build configuration" }, vim.schedule_wrap(function(choice)
     if choice then cmake.get_config().build_type = choice end
     refresh_configuration()
+    if after then after(choice) end
   end))
+end
+
+-- cmake-tools' own build type list comes from cmake-variants files, so for
+-- multi-config presets use the preset's configurations and accept them as
+-- debuggable.
+local variants = require("cmake-tools.variants")
+local debuggable = variants.debuggable
+variants.debuggable = function(variant, cwd)
+  local types = build_configurations(configure_preset())
+  if types and vim.tbl_contains(types, variant) then return true end
+  return debuggable(variant, cwd)
+end
+
+local Result = require("cmake-tools.result")
+local Types = require("cmake-tools.types")
+local select_build_type = cmake.select_build_type
+cmake.select_build_type = function(callback)
+  local types = build_configurations(configure_preset())
+  if not types then return select_build_type(callback) end
+  callback = callback or function(result)
+    if result:is_ok() then cmake.generate({ bang = false, fargs = {} }, nil) end
+  end
+  select_build_configuration(types, function(choice)
+    if choice then callback(Result:new(Types.SUCCESS, nil, nil)) end
+  end)
 end
 
 local select_configure_preset = cmake.select_configure_preset
 cmake.select_configure_preset = function(callback)
   local before = cmake.get_config().build_type
   select_configure_preset(function(result)
+    local types = build_configurations(configure_preset())
     if callback then
       callback(result)
     elseif result:is_ok() then
       cmake.generate({ bang = false, fargs = {} }, nil)
     end
+    -- generate() re-derives the build type from the preset, so restore after it
+    if types and before and vim.tbl_contains(types, before) then
+      cmake.get_config().build_type = before
+    end
     refresh_configuration()
-    local types = build_configurations(configure_preset())
     if types and not (before and vim.tbl_contains(types, before)) then
       select_build_configuration(types)
     end
@@ -307,10 +564,103 @@ vim.keymap.set({ "n", "t" }, "<F3>", function()
   vim.cmd("botright 10copen")
 end)
 
+-- Pause. A pause arrives as an exception stop at an arbitrary PC, usually in
+-- libc, so hide the sources above the caller's own code and remember the thread
+-- and whether the debuggee is currently stopped.
+local paused = nil
+local pause_requested = false
+local pause_stop = false
+
+-- nvim-dap jumps to the first frame that has a source
+local function own_frame(frame)
+  local path = frame.source and frame.source.path
+  if not path then return false end
+  path = vim.fs.normalize(path)
+  return vim.startswith(path, vim.fs.normalize(vim.uv.cwd()) .. "/") and vim.uv.fs_stat(path)
+end
+
+dap.listeners.before.event_stopped["plugins.cmake"] = function(_, body)
+  if not pause_requested then return end
+  pause_requested = false
+  pause_stop = true
+  -- A pause is reported as an exception stop; do not treat it as a crash.
+  body.reason = "pause"
+end
+
+dap.listeners.before.stackTrace["plugins.cmake"] = function(_, err, response)
+  if err or not pause_stop or not response then return end
+  pause_stop = false
+  for _, frame in ipairs(response.stackFrames or {}) do
+    if own_frame(frame) then break end
+    frame.source = nil
+  end
+end
+
+dap.listeners.after.event_initialized["plugins.cmake"] = function()
+  paused = false
+  require("dap-view.state").current_section = "repl"
+end
+dap.listeners.after.event_continued["plugins.cmake"] = function() paused = false end
+dap.listeners.after.event_terminated["plugins.cmake"] = function() paused = nil end
+dap.listeners.after.disconnect["plugins.cmake"] = function() paused = nil end
+
+local last_thread = nil
+
+dap.listeners.after.event_stopped["plugins.cmake"] = function(session, body)
+  paused = true
+  last_thread = body.threadId
+  -- A step can land in a frame without a source: follow the stack instead.
+  local name = vim.api.nvim_buf_get_name(0)
+  if name == "" or vim.fn.filereadable(name) == 1 then return end
+  session:request("stackTrace", { threadId = body.threadId, startFrame = 0, levels = 20 }, function(err, resp)
+    if err or not resp or not resp.stackFrames then return end
+    for _, frame in ipairs(resp.stackFrames) do
+      local path = frame.source and frame.source.path
+      if path and vim.fn.filereadable(path) == 1 then
+        session:_frame_set(frame)
+        return
+      end
+    end
+  end)
+end
+
+-- Re-open the debug window (keeping its remembered view) when stepping.
+local function debug_window()
+  local state = require("dap-view.state")
+  if not (state.winnr and vim.api.nvim_win_is_valid(state.winnr)) then dapview.open() end
+end
+
 -- Debug/Continue
 vim.keymap.set("n", "<F5>", function()
-  if dap.session() then
-    dap.continue()
+  local session = dap.session()
+  if session then
+    debug_window()
+    local stopped = paused
+    if stopped == nil then stopped = session.stopped_thread_id ~= nil end
+    if stopped then
+      dap.continue()
+    else
+      local thread = last_thread
+      if not thread then
+        for _, t in pairs(session.threads or {}) do
+          thread = t.id
+          break
+        end
+      end
+      if thread then
+        pause_requested = true
+        dap.pause(thread)
+      else
+        session:request("threads", nil, function(err, resp)
+          if err or not resp or #resp.threads == 0 then
+            vim.notify("The adapter reports no threads to pause", vim.log.levels.WARN)
+            return
+          end
+          pause_requested = true
+          dap.pause(resp.threads[1].id)
+        end)
+      end
+    end
   else
     if cmake.get_configure_preset() == nil then
       cmake.select_configure_preset()
@@ -342,10 +692,10 @@ vim.keymap.set("n", "<S-F7>", function()
 end)
 
 -- Debug
-vim.keymap.set("n", "<F8>", function() dap.run_to_cursor() end)
-vim.keymap.set("n", "<F9>", function() dap.step_out() end)
-vim.keymap.set("n", "<F10>", function() dap.step_over() end)
-vim.keymap.set("n", "<F11>", function() dap.step_into() end)
+vim.keymap.set("n", "<F8>", function() debug_window(); dap.run_to_cursor() end)
+vim.keymap.set("n", "<F9>", function() debug_window(); dap.step_out() end)
+vim.keymap.set("n", "<F10>", function() debug_window(); dap.step_over() end)
+vim.keymap.set("n", "<F11>", function() debug_window(); dap.step_into() end)
 
 -- Navigation
 vim.keymap.set("n", "<F12>", function() vim.lsp.buf.definition() end)
@@ -387,6 +737,7 @@ end)
 
 require("which-key").add({
   { "<Leader>c",   group = "CMake 󰅂" },
+  { "<Leader>v",   group = "Debug 󰅂" },
   { "<Leader>cs",  group = "Select 󰅂" },
   { "<Leader>csc", desc  = "Configuration" },
   { "<Leader>css", desc  = "Build Config" },
@@ -397,6 +748,11 @@ require("which-key").add({
   { "<Leader>cb",  desc  = "Build Project" },
   { "<Leader>cl",  desc  = "LSP Restart" },
   { "<Leader>t",   desc  = "Output" },
+  { "<Leader>vv",  desc  = "View" },
+  { "<Leader>vs",  desc  = "Scopes" },
+  { "<Leader>vt",  desc  = "Threads" },
+  { "<Leader>vb",  desc  = "Breakpoints" },
+  { "<Leader>vw",  desc  = "Watches" },
   { "<Leader>x",   desc  = "Stop" },
 })
 
@@ -412,7 +768,7 @@ else
     command = os.getenv("ACE") .. "/bin/lldb-dap",
     enrich_config = function(config, on_config)
       on_config(config)
-      dapui.open()
+      dapview.open()
     end,
   }
 end
