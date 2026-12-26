@@ -3,7 +3,18 @@ vim.cmd.packadd("fzf-lua")
 
 local fzf = require("fzf-lua")
 
-fzf.register_ui_select()
+-- Open the picker with the cursor on the current entry of the two prompts
+-- whose entries are states (cmake preset, build configuration), keeping the
+-- list order untouched.
+fzf.register_ui_select(function(ui_opts, items)
+  local current = ui_opts.prompt == "Select cmake configure presets" and _G.cmake_preset_name
+    or ui_opts.prompt == "Select build configuration" and _G.cmake_config
+  local index = current and vim.fn.index(items, current) + 1
+  if index and index > 1 then
+    return { keymap = { fzf = { load = "pos(" .. index .. ")" } } }
+  end
+  return {}
+end)
 
 fzf.setup({
   "fzf-native",

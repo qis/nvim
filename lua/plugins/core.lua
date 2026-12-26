@@ -142,9 +142,12 @@ require("heirline").setup({
       condition = function() return _G.cmake ~= nil end,
       provider = function()
         local line = ""
-        local preset = _G.cmake.get_configure_preset()
+        local preset = _G.cmake_preset or _G.cmake.get_configure_preset()
         if preset ~= nil then
           line = line .. "  " .. preset
+          if _G.cmake_config ~= nil then
+            line = line .. "  " .. _G.cmake_config
+          end
           local target = _G.cmake.get_build_target()
           if target ~= nil and #target > 0 then
             line = line .. " 󱌣 " .. table.concat(target, ", ")
