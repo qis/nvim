@@ -565,35 +565,110 @@ vim.keymap.set({ "n", "t" }, "<F3>", function()
 end)
 
 -- Pause. A pause arrives as an exception stop at an arbitrary PC, usually in
--- libc, so hide the sources above the caller's own code and remember the thread
--- and whether the debuggee is currently stopped.
+-- libc, so remember the thread and whether the debuggee is currently stopped.
 local paused = nil
 local pause_requested = false
-local pause_stop = false
+local pause_body = nil
+local pause_remote = false
 
--- nvim-dap jumps to the first frame that has a source
-local function own_frame(frame)
-  local path = frame.source and frame.source.path
-  if not path then return false end
-  path = vim.fs.normalize(path)
-  return vim.startswith(path, vim.fs.normalize(vim.uv.cwd()) .. "/") and vim.uv.fs_stat(path)
-end
-
-dap.listeners.before.event_stopped["plugins.cmake"] = function(_, body)
+dap.listeners.before.event_stopped["plugins.cmake"] = function(session, body)
+  -- Entry stops (lldb's DebugBreakPoint) have no source to jump to; resume them,
+  -- the session is configured with stopOnEntry = false.
+  if body.reason == "entry" then
+    body.preserveFocusHint = true
+    vim.schedule(function()
+      session:request("continue", { threadId = body.threadId }, function() end)
+    end)
+    return
+  end
   if not pause_requested then return end
   pause_requested = false
-  pause_stop = true
+  pause_body = body
   -- A pause is reported as an exception stop; do not treat it as a crash.
   body.reason = "pause"
 end
 
+local function own_path(path)
+  return vim.startswith(vim.fs.normalize(path), vim.fs.normalize(vim.uv.cwd()) .. "/")
+end
+
+local function readable_path(frame)
+  local path = frame.source and frame.source.path
+  if path and vim.fn.filereadable(path) == 1 then return path end
+end
+
+-- Stubs such as ntdll's DebugBreakPoint report paths that do not exist here, so
+-- hide unreadable sources and let nvim-dap jump to the first frame it can open.
 dap.listeners.before.stackTrace["plugins.cmake"] = function(_, err, response)
-  if err or not pause_stop or not response then return end
-  pause_stop = false
-  for _, frame in ipairs(response.stackFrames or {}) do
-    if own_frame(frame) then break end
-    frame.source = nil
+  if err or not response then return end
+  local frames = response.stackFrames or {}
+  local readable, own = false, false
+  for _, frame in ipairs(frames) do
+    local path = readable_path(frame)
+    if path then
+      readable = true
+      own = own or own_path(path)
+    end
   end
+  if pause_body then
+    -- Windows pauses stop inside ntdll's DebugBreakPoint with no frame of ours
+    -- on the stack: keep the sources, nvim-dap warns about nil ones even when
+    -- it does not jump, and just suppress the jump.
+    if not own then
+      pause_body.preserveFocusHint = true
+      pause_remote = true
+    end
+    pause_body = nil
+  end
+  if readable then
+    for _, frame in ipairs(frames) do
+      local path = readable_path(frame)
+      -- Prefer this project's own files over headers and libraries.
+      if not path or (own and not own_path(path)) then frame.source = nil end
+    end
+  end
+end
+
+-- A pause whose stopped thread has no frame of ours: the interrupt came from
+-- an injected thread, so look through the other threads one at a time.
+dap.listeners.after.stackTrace["plugins.cmake"] = function(session, err)
+  if err or not pause_remote then return end
+  pause_remote = false
+
+  local attempt = 0
+  local function scan()
+    local picked = false
+    attempt = attempt + 1
+    require("dap.async").run(function()
+      local threads_err, threads = session:request("threads")
+      if threads_err or not threads then return end
+      for _, thread in ipairs(threads.threads or {}) do
+        local stack_err, resp =
+          session:request("stackTrace", { threadId = thread.id, startFrame = 0, levels = 20 })
+        if not stack_err and resp then
+          local candidate
+          for _, frame in ipairs(resp.stackFrames or {}) do
+            local path = readable_path(frame)
+            if path and own_path(path) then
+              candidate = frame
+              break
+            end
+            if path and not candidate then candidate = frame end
+          end
+          if candidate then
+            picked = true
+            thread.stopped, thread.frames = true, resp.stackFrames
+            session.threads[thread.id] = thread
+            session.stopped_thread_id = thread.id
+            session:_frame_set(candidate)
+            return
+          end
+        end
+      end
+    end)
+    if not picked and attempt < 3 then vim.defer_fn(scan, 300) end
+  end
+  scan()
 end
 
 dap.listeners.after.event_initialized["plugins.cmake"] = function()
@@ -609,9 +684,19 @@ local last_thread = nil
 dap.listeners.after.event_stopped["plugins.cmake"] = function(session, body)
   paused = true
   last_thread = body.threadId
+  local was_pause = pause_body ~= nil
+  -- The remote loader parks on a stub that has no source at all; resume it like
+  -- an entry stop instead of jumping nowhere.
+  local frame = session.current_frame
+  local name = frame and frame.name and frame.name:lower() or ""
+  local stub = name:match("^dbg.*point$") or name:find("dbguiremotebreakin", 1, true)
+  if stub and not was_pause then
+    session:request("continue", { threadId = body.threadId }, function() end)
+    return
+  end
   -- A step can land in a frame without a source: follow the stack instead.
-  local name = vim.api.nvim_buf_get_name(0)
-  if name == "" or vim.fn.filereadable(name) == 1 then return end
+  local file = vim.api.nvim_buf_get_name(0)
+  if file == "" or vim.fn.filereadable(file) == 1 then return end
   session:request("stackTrace", { threadId = body.threadId, startFrame = 0, levels = 20 }, function(err, resp)
     if err or not resp or not resp.stackFrames then return end
     for _, frame in ipairs(resp.stackFrames) do
