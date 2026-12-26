@@ -245,13 +245,48 @@ end
 
 refresh_configuration()
 
+-- clangd only needs a restart when the build tree it reads changed: another
+-- build directory or config, or build artifacts newer than the last restart.
+local function build_directory()
+  local dir = cmake.get_config().build_directory
+  if not dir then return end
+  return type(dir) == "string" and dir or dir.filename
+end
+
+local lsp = { dir = build_directory(), config = cmake.get_config().build_type, time = os.time() }
+
+local function restart_lsp(names)
+  for _, client in ipairs(vim.lsp.get_clients()) do
+    if vim.tbl_contains(names, client.name) then client:stop() end
+  end
+  vim.lsp.enable(names)
+  lsp.dir = build_directory()
+  lsp.config = cmake.get_config().build_type
+  lsp.time = os.time()
+end
+
+local function lsp_stale()
+  local dir = build_directory()
+  if dir ~= lsp.dir or cmake.get_config().build_type ~= lsp.config then return true end
+  if not dir then return false end
+  for _, path in ipairs(vim.fs.find("CXXDependInfo.json", {
+    path = dir,
+    type = "file",
+    limit = math.huge,
+  })) do
+    local stat = vim.uv.fs_stat(path)
+    if stat and stat.mtime.sec > lsp.time then return true end
+  end
+  return false
+end
+
 local build = cmake.build
 cmake.build = function(opts, on_finish)
   build(opts, function(...)
-    for _, client in ipairs(vim.lsp.get_clients({ name = "clangd" })) do
-      client:stop()
+    if lsp_stale() then
+      restart_lsp({ "clangd" })
+      vim.notify("clangd restarted", vim.log.levels.INFO)
     end
-    vim.lsp.enable("clangd")
     refresh_configuration()
     if on_finish then on_finish(...) end
   end)
@@ -341,11 +376,8 @@ vim.keymap.set("n", "<Leader>css", function()
 end)
 vim.keymap.set("n", "<Leader>cl", function()
   local names = {}
-  for _, client in ipairs(vim.lsp.get_clients()) do
-    names[client.name] = true
-    client:stop()
-  end
-  vim.lsp.enable(vim.tbl_keys(names))
+  for _, client in ipairs(vim.lsp.get_clients()) do names[client.name] = true end
+  restart_lsp(vim.tbl_keys(names))
 end)
 vim.keymap.set("n", "<Leader>x", function()
   if dap.session() then dap.terminate() end
