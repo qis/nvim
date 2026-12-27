@@ -50,7 +50,7 @@ local transparent = require("transparent")
 vim.g.transparent_enabled = true
 
 transparent.setup({
-  extra_groups = { "CodeBlock", "Todo" },
+  extra_groups = { "CodeBlock", "Todo", "NormalFloat" },
   exclude_groups = {
     "Folded", "LspReferenceText", "LspReferenceRead", "LspReferenceWrite",
     "IlluminatedWordText", "IlluminatedWordRead", "IlluminatedWordWrite",
