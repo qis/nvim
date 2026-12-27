@@ -31,6 +31,18 @@ dapview.setup({
   auto_toggle = "open",
 })
 
+-- The winbar sections are tabs of their own: take the buffer tab colours but
+-- never their backgrounds, which would paint a block over the window bar.
+local function tab_fg(name)
+  return vim.api.nvim_get_hl(0, { name = name, link = false }).fg
+end
+
+vim.api.nvim_set_hl(0, "NvimDapViewTab", { fg = tab_fg("BufferInactive") })
+vim.api.nvim_set_hl(0, "NvimDapViewTabSelected", { fg = tab_fg("BufferCurrent"), bold = true })
+vim.api.nvim_set_hl(0, "NvimDapViewTabFill", {})
+vim.api.nvim_set_hl(0, "NvimDapViewTabSeparator", { fg = tab_fg("BufferInactive") })
+vim.api.nvim_set_hl(0, "NvimDapViewTabSelectedSeparator", { fg = tab_fg("BufferCurrent") })
+
 -- Open the debug window on a given view, and leave it with Esc.
 for _, entry in ipairs({
   { "v", "repl" },
