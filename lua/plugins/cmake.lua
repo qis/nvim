@@ -820,27 +820,6 @@ vim.keymap.set("n", "<Leader>x", function()
   cmake.stop_runner()
 end)
 
-require("which-key").add({
-  { "<Leader>c",   group = "CMake 󰅂" },
-  { "<Leader>v",   group = "Debug 󰅂" },
-  { "<Leader>cs",  group = "Select 󰅂" },
-  { "<Leader>csc", desc  = "Configuration" },
-  { "<Leader>css", desc  = "Build Config" },
-  { "<Leader>csb", desc  = "Build Target" },
-  { "<Leader>csd", desc  = "Debug Target" },
-  { "<Leader>cc",  desc  = "Configure Project" },
-  { "<Leader>cr",  desc  = "Rebuild Project" },
-  { "<Leader>cb",  desc  = "Build Project" },
-  { "<Leader>cl",  desc  = "LSP Restart" },
-  { "<Leader>t",   desc  = "Output" },
-  { "<Leader>vv",  desc  = "View" },
-  { "<Leader>vs",  desc  = "Scopes" },
-  { "<Leader>vt",  desc  = "Threads" },
-  { "<Leader>vb",  desc  = "Breakpoints" },
-  { "<Leader>vw",  desc  = "Watches" },
-  { "<Leader>x",   desc  = "Stop" },
-})
-
 _G.cmake = cmake
 
 -- Load project-specific overrides.
