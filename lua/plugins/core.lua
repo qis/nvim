@@ -10,6 +10,7 @@ end
 
 bootstrap("https://github.com/folke/tokyonight.nvim")
 bootstrap("https://github.com/xiyaowong/transparent.nvim")
+bootstrap("https://github.com/FabijanZulj/blame.nvim")
 bootstrap("https://github.com/lewis6991/gitsigns.nvim")
 bootstrap("https://github.com/nvim-tree/nvim-web-devicons")
 bootstrap("https://github.com/akinsho/bufferline.nvim")

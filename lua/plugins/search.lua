@@ -16,6 +16,45 @@ fzf.register_ui_select(function(ui_opts, items)
   return {}
 end)
 
+-- The builtin previewer is a second float, so both windows draw a frame. Remove
+-- the shared edge on the picker's side and straighten the corners around it,
+-- leaving a single line between the two and no stray ┬/┴ joints.
+local rounded = { "╭", "─", "╮", "│", "╯", "─", "╰", "│" }
+
+local function frame_border(_, win)
+  local border = vim.deepcopy(rounded)
+  if win.name ~= "fzf" and win.name ~= "prev" or not win.nwin or win.nwin == 1 then
+    return border
+  end
+  local layout = win.layout
+  if layout == "right" then
+    if win.name == "fzf" then
+      border[3], border[4], border[5] = "─", "", "─"
+    else
+      border[1], border[7] = "┬", "┴"
+    end
+  elseif layout == "left" then
+    if win.name == "fzf" then
+      border[1], border[8], border[7] = "─", "", "─"
+    else
+      border[3], border[5] = "┬", "┴"
+    end
+  elseif layout == "down" then
+    if win.name == "fzf" then
+      border[5], border[6], border[7] = "─", "", "─"
+    else
+      border[1], border[3] = "├", "┤"
+    end
+  elseif layout == "up" then
+    if win.name == "fzf" then
+      border[1], border[2], border[3] = "─", "", "─"
+    else
+      border[7], border[5] = "├", "┤"
+    end
+  end
+  return border
+end
+
 fzf.setup({
   "fzf-native",
   fzf_colors = {
@@ -32,12 +71,16 @@ fzf.setup({
   },
   winopts = {
     winblend = 100,
-    border = "rounded",
+    border = frame_border,
     cursorline = false,
     width = 0.9,
     height = 0.9,
     preview = {
+      border = frame_border,
       default = "builtin",
+      horizontal = "right:75%",
+      layout = "vertical",
+      vertical = "down:40%",
     },
   },
   hls = {
@@ -67,20 +110,63 @@ for _, name in ipairs({
 end
 vim.api.nvim_set_hl(0, "FzfLuaCursor", { bg = "none", fg = "none" })
 
+local preview_right = { winopts = { preview = { layout = "horizontal" } } }
+local preview_down_70 = { winopts = { preview = { layout = "vertical", vertical = "down:70%" } } }
+
+-- Pick a commit from the history, then diff it against another commit or the
+-- working tree.
+local function pick_commit(prompt, on_pick)
+  fzf.git_commits({
+    prompt = prompt .. " ❯ ",
+    actions = {
+      ["enter"] = {
+        fn = function(selected)
+          local line = selected and selected[1]
+          if not line then return end
+          local hash = require("fzf-lua.utils").strip_ansi_coloring(line):match("^%S+")
+          if hash then on_pick(hash) end
+        end,
+      },
+    },
+  })
+end
+
+local function diff_range(ref1, ref)
+  fzf.git_diff(vim.tbl_deep_extend("force", preview_right, { ref1 = ref1, ref = ref }))
+end
+
 local M = {
   dap_breakpoints = fzf.dap_breakpoints,
   diagnostics_document = fzf.diagnostics_document,
   diagnostics_workspace = fzf.diagnostics_workspace,
-  files = fzf.files,
-  git_bcommits = fzf.git_bcommits,
-  git_commits = fzf.git_commits,
+  files = function() fzf.files({ no_ignore = true, winopts = { preview = { layout = "horizontal" } } }) end,
+  files_git = function() fzf.git_files(preview_right) end,
+  git_blame = function()
+    if not _G.blame_loaded then
+      vim.cmd.packadd("blame.nvim")
+      require("blame").setup({})
+      _G.blame_loaded = true
+    end
+    vim.cmd("BlameToggle window")
+  end,
+  git_bcommits = function() fzf.git_bcommits(preview_down_70) end,
+  git_commits = function() fzf.git_commits(preview_down_70) end,
+  git_diff = function() fzf.git_diff(preview_right) end,
+  git_diff_staged = function()
+    fzf.git_diff({
+      cmd = "git --no-pager diff --color=always --name-only --cached",
+      preview = "git diff --color=always --cached {file}",
+      winopts = { preview = { layout = "horizontal" } },
+    })
+  end,
+  git_stash = function() fzf.git_stash(preview_down_70) end,
+  git_status = function() fzf.git_status(preview_right) end,
+  git_range_current = function() pick_commit("Commit", function(ref) diff_range(nil, ref) end) end,
+  git_tags = function() fzf.git_tags(preview_down_70) end,
   lgrep_curbuf = fzf.lgrep_curbuf,
   live_grep = fzf.live_grep,
   lsp_document_symbols = fzf.lsp_document_symbols,
-  files_git = function() fzf.git_files({ cmd = "git ls-files --exclude-standard --others --cached" }) end,
-  lsp_live_workspace_symbols = function()
-    fzf.lsp_live_workspace_symbols({ winopts = { preview = { layout = "vertical" } } })
-  end,
+  lsp_live_workspace_symbols = fzf.lsp_live_workspace_symbols,
 }
 
 return M

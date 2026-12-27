@@ -41,10 +41,10 @@ vim.api.nvim_create_autocmd({ "ColorScheme", "LspAttach" }, {
 vim.api.nvim_create_autocmd("LspAttach", {
   callback = function(args)
     vim.keymap.set("n", "<Leader><Leader>", function()
-      vim.lsp.buf.hover({ border = "rounded", max_width = 80 })
+      vim.lsp.buf.hover({ border = "rounded", max_width = 100 })
     end, { buffer = args.buf })
     vim.keymap.set("n", "K", function()
-      vim.lsp.buf.hover({ border = "rounded", max_width = 76 })
+      vim.lsp.buf.hover({ border = "rounded", max_width = 100 })
     end, { buffer = args.buf, desc = "Hover" })
     vim.keymap.set("n", "<Leader>r", vim.lsp.buf.rename, { buffer = args.buf })
     -- Format
