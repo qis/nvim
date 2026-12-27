@@ -9,6 +9,7 @@ local function bootstrap(url)
 end
 
 bootstrap("https://github.com/folke/tokyonight.nvim")
+bootstrap("https://github.com/xiyaowong/transparent.nvim")
 bootstrap("https://github.com/lewis6991/gitsigns.nvim")
 bootstrap("https://github.com/nvim-tree/nvim-web-devicons")
 bootstrap("https://github.com/akinsho/bufferline.nvim")
@@ -41,15 +42,142 @@ require("tokyonight").setup({ transparent = true })
 
 vim.cmd.colorscheme("tokyonight-storm")
 
-for _, name in ipairs({
-  "Normal", "NormalFloat", "CursorLine", "StatusLine", "StatusLineNC",
-  "Pmenu", "NonText", "EndOfBuffer",
-}) do
-  vim.api.nvim_set_hl(0, name, { bg = "none" })
-end
+-- The statusline mode chip draws its own inline highlight. Everything else
+-- loses its background, except where the background is the only cue, and the
+-- text area, LSP popups and markdown rendering always do.
+vim.cmd.packadd("transparent.nvim")
+local transparent = require("transparent")
+vim.g.transparent_enabled = true
+
+transparent.setup({
+  extra_groups = { "CodeBlock", "Todo" },
+  exclude_groups = {
+    "Folded", "LspReferenceText", "LspReferenceRead", "LspReferenceWrite",
+    "IlluminatedWordText", "IlluminatedWordRead", "IlluminatedWordWrite",
+    "illuminatedWord", "illuminatedCurWord", "MiniCursorword", "MiniCursorwordCurrent",
+    "TreesitterContext", "DiagnosticVirtualTextInfo", "LspSignatureActiveParameter",
+  },
+})
+
+transparent.clear_prefix("@markup")
+transparent.clear_prefix("RenderMarkdown")
+transparent.clear_prefix("LspFloatWin")
+transparent.clear_prefix("LspInfo")
+
+-- Default text keeps the terminal's own foreground, like the background.
+vim.api.nvim_set_hl(0, "Normal", { bg = "NONE", fg = "NONE" })
+vim.api.nvim_set_hl(0, "NormalNC", { bg = "NONE", fg = "NONE" })
 vim.api.nvim_set_hl(0, "FloatBorder", { bg = "none", fg = "#7aa2f7" })
 vim.api.nvim_set_hl(0, "WhichKeyNormal", { link = "NormalFloat" })
 vim.api.nvim_set_hl(0, "WhichKeyTitle", { link = "NormalFloat" })
+
+-- Inline code in comments: parsers capture the whole comment and nothing inside
+-- it, so give backtick spans the colour markdown inline code uses.
+local comment_code_ns = vim.api.nvim_create_namespace("plugins.core.comment-code")
+local comment_code_timer = assert(vim.uv.new_timer())
+
+local function highlight_comment_code(buf)
+  vim.api.nvim_buf_clear_namespace(buf, comment_code_ns, 0, -1)
+  local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+  if not ok or not parser then return end
+  local query = vim.treesitter.query.get(parser:lang(), "highlights")
+  if not query then return end
+  parser:parse()
+  for _, tree in ipairs(parser:trees()) do
+    for id, node in query:iter_captures(tree:root(), buf) do
+      if query.captures[id] == "comment" then
+        local row, col = node:range()
+        local offset = 0
+        for line in (vim.treesitter.get_node_text(node, buf) .. "\n"):gmatch("(.-)\n") do
+          local start = 1
+          while true do
+            local from, to = line:find("`([^`]+)`", start)
+            if not from then break end
+            local shift = offset == 0 and col or 0
+            vim.api.nvim_buf_set_extmark(buf, comment_code_ns, row + offset, shift + from, {
+              end_col = shift + to - 1,
+              hl_group = "@markup.raw.markdown_inline",
+            })
+            start = to + 1
+          end
+          offset = offset + 1
+        end
+      end
+    end
+  end
+end
+
+-- Markdown HTML comments: GitHub hides them when rendering, the parser keeps
+-- the whole block as html_block, so show it as a comment like the raw file.
+local markdown_comment_ns = vim.api.nvim_create_namespace("plugins.core.markdown-comment")
+
+local function highlight_markdown_comments(buf)
+  vim.api.nvim_buf_clear_namespace(buf, markdown_comment_ns, 0, -1)
+  if vim.bo[buf].filetype ~= "markdown" then return end
+  local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+  if not ok or not parser then return end
+  parser:parse()
+  local query = vim.treesitter.query.parse("markdown", "(html_block) @block")
+  for _, tree in ipairs(parser:trees()) do
+    for _, node in query:iter_captures(tree:root(), buf) do
+      if vim.treesitter.get_node_text(node, buf):match("^<!%-%-") then
+        local start_row, start_col, end_row, end_col = node:range()
+        local last = vim.api.nvim_buf_line_count(buf) - 1
+        if end_row > last then
+          end_row, end_col = last, #(vim.api.nvim_buf_get_lines(buf, last, last + 1, false)[1] or "")
+        end
+        vim.api.nvim_buf_set_extmark(buf, markdown_comment_ns, start_row, start_col, {
+          end_line = end_row,
+          end_col = end_col,
+          hl_group = "Comment",
+        })
+      end
+    end
+  end
+end
+
+-- Grey the backticks that mark inline code, the code text keeps its colour.
+local markdown_tick_ns = vim.api.nvim_create_namespace("plugins.core.markdown-ticks")
+
+local function highlight_markdown_ticks(buf)
+  vim.api.nvim_buf_clear_namespace(buf, markdown_tick_ns, 0, -1)
+  if vim.bo[buf].filetype ~= "markdown" then return end
+  local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
+  if not ok or not parser then return end
+  parser:parse(true)
+  for lang, child in pairs(parser:children()) do
+    if lang == "markdown_inline" then
+      child:parse()
+      local query = vim.treesitter.query.parse("markdown_inline", "(code_span_delimiter) @delimiter")
+      for _, tree in ipairs(child:trees()) do
+        for _, node in query:iter_captures(tree:root(), buf) do
+          local start_row, start_col, end_row, end_col = node:range()
+          vim.api.nvim_buf_set_extmark(buf, markdown_tick_ns, start_row, start_col, {
+            end_line = end_row,
+            end_col = end_col,
+            hl_group = "Comment",
+          })
+        end
+      end
+    end
+  end
+end
+
+local function schedule_comment_code(buf)
+  comment_code_timer:stop()
+  comment_code_timer:start(150, 0, vim.schedule_wrap(function()
+    if not vim.api.nvim_buf_is_valid(buf) then return end
+    highlight_comment_code(buf)
+    highlight_markdown_comments(buf)
+    highlight_markdown_ticks(buf)
+  end))
+end
+
+vim.api.nvim_create_autocmd({ "FileType", "TextChanged", "InsertLeave" }, {
+  callback = function(args)
+    if vim.bo[args.buf].buftype == "" then schedule_comment_code(args.buf) end
+  end,
+})
 
 -- Bufferline
 vim.cmd.packadd("bufferline.nvim")
