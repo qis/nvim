@@ -466,6 +466,10 @@ local function select_build_configuration(types, after)
   end))
 end
 
+-- forward declarations: the preset overrides below use these at runtime
+local refresh_compile_commands
+local restart_lsp
+
 -- cmake-tools' own build type list comes from cmake-variants files, so for
 -- multi-config presets use the preset's configurations and accept them as
 -- debuggable.
@@ -506,9 +510,11 @@ cmake.select_configure_preset = function(callback)
       cmake.get_config().build_type = before
     end
     refresh_configuration()
+    refresh_compile_commands()
     if types and not (before and vim.tbl_contains(types, before)) then
       select_build_configuration(types)
     end
+    restart_lsp({ "clangd" })
   end)
 end
 
@@ -522,41 +528,118 @@ local function build_directory()
   return type(dir) == "string" and dir or dir.filename
 end
 
-local lsp = { dir = build_directory(), config = cmake.get_config().build_type, time = os.time() }
+-- Point clangd at the filtered database once: the path is fixed, so the client
+-- command line stays valid for the whole session.
+local function apply_compile_commands_dir()
+  local current = vim.lsp.config and vim.lsp.config["clangd"]
+  if type(current) ~= "table" or type(current.cmd) ~= "table" then return end
+  local cmd = {}
+  for _, arg in ipairs(current.cmd) do
+    if not arg:match("^--compile-commands-dir=") then cmd[#cmd + 1] = arg end
+  end
+  if _G.cmake_compile_commands then
+    cmd[#cmd + 1] = "--compile-commands-dir=" .. _G.cmake_compile_commands
+  end
+  -- Reassign the whole config: writing into the cached table does not
+  -- invalidate nvim's resolved LSP config, so the restarted client would keep
+  -- the old command line (and therefore the old compile_commands.json).
+  local cfg = vim.deepcopy(current)
+  cfg.cmd = cmd
+  vim.lsp.config["clangd"] = cfg
+end
 
-local function restart_lsp(names)
+local function filter_compile_commands()
+  -- cmake keeps the multi-config database in the build tree; find it because
+  -- build_directory may still hold an unexpanded preset variable.
+  local options = require("cmake-tools.const").cmake_compile_commands_options
+  local target = options.target
+  if type(target) == "function" then target = target() end
+  if not vim.startswith(target, "/") then target = vim.fs.joinpath(vim.uv.cwd(), target) end
+  local destination = target .. "/compile_commands.json"
+
+  -- The raw database lives in the build tree; the target may already hold a
+  -- filtered copy from a previous session, which must not become the source.
+  local candidates = vim.fs.find("compile_commands.json", {
+    path = vim.uv.cwd(),
+    type = "file",
+    limit = math.huge,
+  })
+  candidates = vim.tbl_filter(function(path)
+    return vim.fs.normalize(path) ~= vim.fs.normalize(destination)
+  end, candidates)
+  local dir = build_directory()
+  if dir and vim.fn.filereadable(dir .. "/compile_commands.json") == 1 then
+    table.insert(candidates, 1, dir .. "/compile_commands.json")
+  end
+  local source, best = nil, 0
+  for _, path in ipairs(candidates) do
+    local ok, entries = pcall(function()
+      return vim.json.decode(table.concat(vim.fn.readfile(path), "\n"))
+    end)
+    if ok and type(entries) == "table" and #entries > best then
+      source, best = path, #entries
+    end
+  end
+  if not source then return end
+  vim.fn.mkdir(target, "p")
+  local ok, entries = pcall(function()
+    return vim.json.decode(table.concat(vim.fn.readfile(source), "\n"))
+  end)
+  if not ok or type(entries) ~= "table" then return end
+  local config = cmake.get_config().build_type
+  local filtered = {}
+  for _, entry in ipairs(entries) do
+    local cmd = entry.command or table.concat(entry.arguments or {}, " ")
+    if not cmd:find("-DCMAKE_INTDIR=", 1, true)
+      or (config and cmd:find('-DCMAKE_INTDIR=\\"' .. config .. '\\"', 1, true)) then
+      filtered[#filtered + 1] = entry
+    end
+  end
+  -- Same destination cmake-tools copies to, so .clangd's CompilationDatabase
+  -- and clangd's own discovery both see the filtered entries.
+  local staging = destination .. ".new"
+  local file = io.open(staging, "w")
+  if not file then return end
+  file:write(vim.json.encode(filtered))
+  file:close()
+  assert(vim.uv.fs_rename(staging, destination))
+  _G.cmake_compile_commands = target
+end
+
+refresh_compile_commands = function()
+  _G.cmake_compile_commands = nil
+  filter_compile_commands()
+end
+
+-- cmake-tools would copy the raw database where clangd can find it; write the
+-- filtered one instead, so the file clangd reads is never the multi-config one.
+cmake.copy_compile_commands = function()
+  filter_compile_commands()
+end
+
+refresh_compile_commands()
+
+-- clangd waits for this module in CMake projects: the session (configure
+-- preset, build configuration) is restored by cmake.setup above and the
+-- filtered database is on disk, so attach it now.
+if vim.lsp.config and vim.lsp.config["clangd"] then
+  apply_compile_commands_dir()
+  vim.lsp.enable("clangd")
+end
+
+restart_lsp = function(names)
   for _, client in ipairs(vim.lsp.get_clients()) do
     if vim.tbl_contains(names, client.name) then client:stop() end
   end
   vim.lsp.enable(names)
-  lsp.dir = build_directory()
-  lsp.config = cmake.get_config().build_type
-  lsp.time = os.time()
-end
-
-local function lsp_stale()
-  local dir = build_directory()
-  if dir ~= lsp.dir or cmake.get_config().build_type ~= lsp.config then return true end
-  if not dir then return false end
-  for _, path in ipairs(vim.fs.find("CXXDependInfo.json", {
-    path = dir,
-    type = "file",
-    limit = math.huge,
-  })) do
-    local stat = vim.uv.fs_stat(path)
-    if stat and stat.mtime.sec > lsp.time then return true end
-  end
-  return false
 end
 
 local build = cmake.build
 cmake.build = function(opts, on_finish)
   build(opts, function(...)
-    if lsp_stale() then
-      restart_lsp({ "clangd" })
-      vim.notify("clangd restarted", vim.log.levels.INFO)
-    end
     refresh_configuration()
+    refresh_compile_commands()
+    restart_lsp({ "clangd" })
     if on_finish then on_finish(...) end
   end)
 end
@@ -808,13 +891,29 @@ vim.keymap.set("n", "<Leader>cs", function()
     vim.notify("Build configuration needs a multi-config preset", vim.log.levels.INFO)
     return
   end
-  select_build_configuration(types)
+  select_build_configuration(types, function(choice)
+    -- Regenerate so compile_commands.json describes the chosen configuration.
+    if choice then
+      cmake.generate({ bang = false, fargs = {} }, function(result)
+        -- generate() re-derives the build type from the preset, which would
+        -- silently switch back to the preset default (Debug).
+        cmake.get_config().build_type = choice
+        refresh_configuration()
+        refresh_compile_commands()
+        if result:is_ok() then restart_lsp({ "clangd" }) end
+      end)
+    end
+  end)
 end)
 vim.keymap.set("n", "<Leader>cS", function() cmake.select_build_target(false) end)
 vim.keymap.set("n", "<Leader>ct", function() cmake.select_launch_target(false) end)
 vim.keymap.set("n", "<Leader>cl", function()
   local target = cmake.get_launch_target()
   cmake.run(target and { target = target } or {})
+end)
+vim.keymap.set("n", "<Leader>cx", function()
+  restart_lsp({ "clangd" })
+  vim.notify("clangd restarted", vim.log.levels.INFO)
 end)
 vim.keymap.set("n", "<Leader>x", function()
   if dap.session() then dap.terminate() end

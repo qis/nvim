@@ -436,6 +436,7 @@ require("which-key").add({
   { "<Leader>ct",  icon = { icon = "", color = "blue"   }, desc = "Target", hidden = not cmake_project },
   { "<Leader>cd",  icon = { icon = "", color = "red"    }, desc = "Debug", hidden = not cmake_project },
   { "<Leader>cl",  icon = { icon = "", color = "red"    }, desc = "Start", hidden = not cmake_project },
+  { "<Leader>cx",  icon = { icon = "", color = "red"    }, desc = "LSP", hidden = not cmake_project },
 
   { "<Leader>t",   icon = { icon = "󰆍", color = "orange" }, desc = "Output", hidden = not cmake_project },
   { "<Leader>x",   icon = { icon = "", color = "red"    }, desc = "Stop", hidden = not cmake_project },
