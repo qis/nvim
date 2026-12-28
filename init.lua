@@ -2,6 +2,11 @@
 _G.ace = os.getenv("ACE") or "/opt/ace"
 vim.env.PATH = ace .. "/bin:" .. vim.env.PATH
 
+-- Get rid of the default F1 binding in all modes.
+for _, mode in ipairs({ "n", "x", "s", "o", "i", "c", "t" }) do
+  vim.keymap.set(mode, "<F1>", "<Nop>")
+end
+
 -- Options
 vim.opt.autochdir = false
 vim.opt.autoread = true
@@ -225,6 +230,17 @@ end)
 
 vim.keymap.set({ "n", "t" }, "<F4>", require("plugins.core").toggle_shell)
 
+vim.keymap.set({ "n", "t" }, "<F1>", function() pcall(vim.cmd.colder) end)
+vim.keymap.set({ "n", "t" }, "<F2>", function() pcall(vim.cmd.cnewer) end)
+vim.keymap.set({ "n", "t" }, "<F3>", function()
+  local qf_winid = vim.fn.getqflist({ winid = 1 }).winid
+  if qf_winid ~= 0 and vim.api.nvim_win_is_valid(qf_winid) then
+    vim.api.nvim_win_close(qf_winid, true)
+    return
+  end
+  vim.cmd("botright 10copen")
+end)
+
 vim.keymap.set("n", "<Leader>/", "/\\C")
 vim.keymap.set("v", "<Leader>s", '"zy/\\V<C-r>z<CR>')
 vim.keymap.set("v", "<Leader>S", '"zy/\\C\\V<C-r>z<CR>')
@@ -247,22 +263,24 @@ end)
 -- Search
 local function search() return require("plugins.search") end
 for _, map in ipairs({
-  { "<Leader>sa", "files" },
+  { "<Leader>sF", "files" },
   { "<Leader>sf", "files_git" },
-  { "<Leader>ga", "git_diff_staged" },
+  { "<Leader>gD", "git_diff_staged" },
   { "<Leader>gc", "git_range_current" },
   { "<Leader>gb", "git_blame" },
+  { "<Leader>gx", "git_conflicts" },
   { "<Leader>gd", "git_diff" },
   { "<Leader>gf", "git_bcommits" },
   { "<Leader>gs", "git_stash" },
   { "<Leader>gt", "git_tags" },
   { "<Leader>gv", "git_status" },
-  { "<Leader>gw", "git_commits" },
+  { "<Leader>gF", "git_commits" },
   { "<Leader>ss", "lgrep_curbuf" },
-  { "<Leader>sg", "lsp_live_workspace_symbols" },
+  { "<Leader>sV", "lsp_live_workspace_symbols" },
   { "<Leader>sv", "lsp_document_symbols" },
-  { "<Leader>sw", "live_grep" },
-  { "<Leader>sb", "dap_breakpoints" },
+  { "<Leader>sS", "live_grep" },
+  { "<Leader>sb", "dap_breakpoints_buffer" },
+  { "<Leader>sB", "dap_breakpoints" },
   { "<Leader>da", "diagnostics_document" },
   { "<Leader>dw", "diagnostics_workspace" },
 }) do
@@ -281,7 +299,7 @@ require("which-key").setup({
     registers = false,
     spelling = { enabled = false },
     presets = {
-      operators = false,
+      operators = true,
       motions = false,
       text_objects = false,
       windows = false,
@@ -293,38 +311,13 @@ require("which-key").setup({
   delay = 0,
   icons = {
     group = "",
-    rules = {
-      { pattern = "info", icon = " ", color = "blue" },
-      { pattern = "diff", icon = " ", color = "blue" },
-      { pattern = "compare", icon = " ", color = "yellow" },
-      { pattern = "staged", icon = " ", color = "yellow" },
-      { pattern = "status", icon = "󰊢 ", color = "yellow" },
-      { pattern = "stash", icon = "󱖫 ", color = "yellow" },
-      { pattern = "blame", icon = " ", color = "orange" },
-      { pattern = "tags", icon = "󰅴 ", color = "red" },
-      { pattern = "diagnostics", icon = " ", color = "orange" },
-      { pattern = "symbols", icon = " ", color = "orange" },
-      { pattern = "rename", icon = " ", color = "orange" },
-      { pattern = "grep", icon = " ", color = "blue" },
-      { pattern = "find", icon = " ", color = "blue" },
-      { pattern = "search", icon = " ", color = "yellow" },
-      { pattern = "format", icon = "󰉢 ", color = "yellow" },
-      { pattern = "files", icon = " ", color = "blue" },
-      { pattern = "file", icon = " ", color = "green" },
-      { pattern = "debug", icon = " ", color = "green" },
-      { pattern = "line", icon = "󰦨 ", color = "green" },
-      { pattern = "buffer", icon = "󰉢 ", color = "green" },
-      { pattern = "workspace", icon = " ", color = "green" },
-      { pattern = "close", icon = "󰈆 ", color = "red" },
-      { pattern = "cmake", icon = " ", color = "green" },
-      { pattern = "output", icon = " ", color = "green" },
-      { pattern = "stop", icon = " ", color = "green" },
-      { pattern = "breakpoint", icon = " ", color = "orange" },
-      { pattern = "watch", icon = " ", color = "orange" },
-    },
+    rules = {},
   },
   triggers = {
-    { "<Leader>", mode = "n" }
+    { "<Leader>", mode = "n" },
+    { "c", mode = { "n", "v" } },
+    { "[", mode = { "n", "x" } },
+    { "]", mode = { "n", "x" } },
   },
   win = {
     width = 28,
@@ -339,55 +332,128 @@ require("which-key").setup({
 local cmake_project = vim.fn.filereadable(vim.uv.cwd() .. "/CMakeLists.txt") == 1
 
 require("which-key").add({
-  { "<Leader>\\",  desc  = "Info" },
-  { "<Leader>e",   desc  = "Files" },
-  { "<Leader>/",   desc  = "Find (Case)" },
-  { "<Leader>r",   desc  = "Rename Symbol" },
-  { "<Leader>b",   desc  = "Toggle Breakpoint", hidden = not cmake_project },
-  { "<Leader>w",   desc  = "Toggle Watcher", hidden = not cmake_project },
-  { "<Leader>d",   group = "Diagnostics 󰅂" },
-  { "<Leader>dd",  desc  = "Line" },
-  { "<Leader>da",  desc  = "Buffer" },
-  { "<Leader>dw",  desc  = "Workspace" },
-  { "<Leader>g",   group = "Status 󰅂" },
-  { "<Leader>gd",  desc  = "Diff" },
-  { "<Leader>gf",  desc  = "File" },
-  { "<Leader>gw",  desc  = "Workspace" },
-  { "<Leader>gc",  desc  = "Compare" },
-  { "<Leader>ga",  desc  = "Staged" },
-  { "<Leader>gv",  desc  = "Status" },
-  { "<Leader>gs",  desc  = "Stash" },
-  { "<Leader>gb",  desc  = "Blame" },
-  { "<Leader>gt",  desc  = "Tags" },
-  { "<Leader>s",   group = "Search 󰅂" },
-  { "<Leader>ss",  desc  = "Buffer" },
-  { "<Leader>sw",  desc  = "Workspace" },
-  { "<Leader>sf",  desc  = "Files (Git)" },
-  { "<Leader>sa",  desc  = "Files (All)" },
-  { "<Leader>sv",  desc  = "Symbols (Buffer)" },
-  { "<Leader>sg",  desc  = "Symbols (Global)" },
-  { "<Leader>sb",  desc  = "Breakpoints", hidden = not cmake_project },
-  { "<Leader>f",   group = "Format 󰅂" },
-  { "<Leader>ff",  desc  = "Selection", mode = "v" },
-  { "<Leader>ff",  desc  = "Line" },
-  { "<Leader>fa",  desc  = "Buffer" },
-  { "<Leader>v",   group = "Debug 󰅂", hidden = not cmake_project },
-  { "<Leader>vv",  desc  = "View", hidden = not cmake_project },
-  { "<Leader>vs",  desc  = "Scopes", hidden = not cmake_project },
-  { "<Leader>vt",  desc  = "Threads", hidden = not cmake_project },
-  { "<Leader>vb",  desc  = "Breakpoints", hidden = not cmake_project },
-  { "<Leader>vw",  desc  = "Watches", hidden = not cmake_project },
-  { "<Leader>c",   group = "CMake 󰅂", hidden = not cmake_project },
-  { "<Leader>cs",  group = "Select 󰅂", hidden = not cmake_project },
-  { "<Leader>csc", desc  = "Configuration", hidden = not cmake_project },
-  { "<Leader>css", desc  = "Build Config", hidden = not cmake_project },
-  { "<Leader>csb", desc  = "Build Target", hidden = not cmake_project },
-  { "<Leader>csd", desc  = "Debug Target", hidden = not cmake_project },
-  { "<Leader>cc",  desc  = "Configure Project", hidden = not cmake_project },
-  { "<Leader>cr",  desc  = "Rebuild Project", hidden = not cmake_project },
-  { "<Leader>cb",  desc  = "Build Project", hidden = not cmake_project },
-  { "<Leader>cl",  desc  = "LSP Restart", hidden = not cmake_project },
-  { "<Leader>t",   desc  = "Output", hidden = not cmake_project },
-  { "<Leader>x",   desc  = "Stop", hidden = not cmake_project },
-  { "<Leader>q",   desc  = "Exit" }
+  -- Bracket Motions
+  { "]",           group = "Next" },
+  { "[",           group = "Previous" },
+  { "[%",          icon = { icon = "", color = "blue"   }, desc = "Match", real = true },
+  { "[%",          icon = { icon = "", color = "blue"   }, desc = "Match", mode = "x", real = true },
+  { "]%",          icon = { icon = "", color = "blue"   }, desc = "Match", real = true },
+  { "]%",          icon = { icon = "", color = "blue"   }, desc = "Match", mode = "x", real = true },
+  { "[x",          icon = { icon = "", color = "red"    }, desc = "Merge", real = true },
+  { "]x",          icon = { icon = "", color = "red"    }, desc = "Merge", real = true },
+  { "[b",          icon = { icon = "󰉢", color = "green"  }, desc = "Buffer 󰘶", real = true },
+  { "]b",          icon = { icon = "󰉢", color = "green"  }, desc = "Buffer 󰘶", real = true },
+  { "[B",          hidden = true, real = true },  -- first buffer
+  { "]B",          hidden = true, real = true },  -- last buffer
+  { "[a",          icon = { icon = "", color = "yellow" }, desc = "Argument 󰘶", real = true },
+  { "]a",          icon = { icon = "", color = "yellow" }, desc = "Argument 󰘶", real = true },
+  { "[A",          hidden = true, real = true },  -- first argument
+  { "]A",          hidden = true, real = true },  -- last argument
+  { "[d",          icon = { icon = "", color = "orange" }, desc = "Diagnostic 󰘶", real = true },
+  { "]d",          icon = { icon = "", color = "orange" }, desc = "Diagnostic 󰘶", real = true },
+  { "[D",          hidden = true, real = true },  -- first diagnostic
+  { "]D",          hidden = true, real = true },  -- last diagnostic
+  { "[q",          icon = { icon = "󰙵", color = "blue"   }, desc = "Quickfix 󰘶", real = true },
+  { "]q",          icon = { icon = "󰙵", color = "blue"   }, desc = "Quickfix 󰘶", real = true },
+  { "[Q",          hidden = true, real = true },  -- first quickfix
+  { "]Q",          hidden = true, real = true },  -- last quickfix
+  { "[t",          icon = { icon = "󰅴", color = "red"    }, desc = "Tag 󰘶", real = true },
+  { "]t",          icon = { icon = "󰅴", color = "red"    }, desc = "Tag 󰘶", real = true },
+  { "[T",          hidden = true, real = true },  -- first tag
+  { "]T",          hidden = true, real = true },  -- last tag
+  { "[n",          icon = { icon = "", color = "green"  }, desc = "Node", mode = "x", real = true },
+  { "]n",          icon = { icon = "", color = "green"  }, desc = "Node", mode = "x", real = true },
+  { "[N",          icon = { icon = "", color = "green"  }, desc = "Sibling", mode = "x", real = true },
+  { "]N",          icon = { icon = "", color = "green"  }, desc = "Sibling", mode = "x", real = true },
+
+  { "]l",          hidden = true, real = true },
+  { "[l",          hidden = true, real = true },
+  { "]L",          hidden = true, real = true },
+  { "[L",          hidden = true, real = true },
+  { "]<C-T>",      hidden = true, real = true },
+  { "[<C-T>",      hidden = true, real = true },
+  { "]<C-Q>",      hidden = true, real = true },
+  { "[<C-Q>",      hidden = true, real = true },
+  { "]<C-L>",      hidden = true, real = true },
+  { "[<C-L>",      hidden = true, real = true },
+  { "]<Space>",    hidden = true, real = true },
+  { "[<Space>",    hidden = true, real = true },
+
+  -- Commands
+  { "\\",          icon = { icon = "", color = "blue"   }, group = "Commands" },
+  { "<Leader>\\",  icon = { icon = "", color = "blue"   }, desc = "Info" },
+  { "<Leader>/",   icon = { icon = "", color = "blue"   }, desc = "Find" },
+  { "<Leader>e",   icon = { icon = "", color = "blue"   }, desc = "Files" },
+  { "<Leader>f",   icon = { icon = "󰉢", color = "yellow" }, desc = "Format 󰘶" },
+  { "<Leader>F",   hidden = true },  -- format buffer
+  { "<Leader>r",   icon = { icon = "", color = "orange" }, desc = "Rename Symbol" },
+  { "<Leader>b",   icon = { icon = "", color = "orange" }, desc = "Toggle Breakpoint", hidden = not cmake_project },
+  { "<Leader>w",   icon = { icon = "", color = "orange" }, desc = "Toggle Watcher", hidden = not cmake_project },
+
+  { "<Leader>d",   icon = { icon = "", color = "orange" }, group = "Diagnostics 󰅂" },
+  { "<Leader>dd",  icon = { icon = "󰦨", color = "green"  }, desc = "Line" },
+  { "<Leader>da",  icon = { icon = "󰉢", color = "green"  }, desc = "Buffer" },
+  { "<Leader>dw",  icon = { icon = "", color = "green"  }, desc = "Workspace" },
+
+  { "<Leader>g",   icon = { icon = "󰊢", color = "yellow" }, group = "Status 󰅂" },
+  { "<Leader>gd",  icon = { icon = "", color = "blue"   }, desc = "Diff 󰘶" },
+  { "<Leader>gD",  hidden = true },  -- diff staged
+  { "<Leader>gf",  icon = { icon = "", color = "green"  }, desc = "Commits 󰘶" },
+  { "<Leader>gF",  hidden = true },  -- whole repository history
+  { "<Leader>gc",  icon = { icon = "", color = "yellow" }, desc = "Compare" },
+  { "<Leader>gv",  icon = { icon = "󰊢", color = "yellow" }, desc = "Status" },
+  { "<Leader>gs",  icon = { icon = "󱖫", color = "yellow" }, desc = "Stash" },
+  { "<Leader>gb",  icon = { icon = "", color = "orange" }, desc = "Blame" },
+  { "<Leader>gx",  icon = { icon = "", color = "red"    }, desc = "Merge" },
+  { "<Leader>gt",  icon = { icon = "󰅴", color = "red"    }, desc = "Tags" },
+
+  { "<Leader>s",   icon = { icon = "", color = "yellow" }, group = "Search 󰅂" },
+  { "<Leader>ss",  icon = { icon = "󰉢", color = "green"  }, desc = "Find 󰘶" },
+  { "<Leader>sS",  hidden = true },  -- find text in workspace
+  { "<Leader>sf",  icon = { icon = "", color = "blue"   }, desc = "Files 󰘶" },
+  { "<Leader>sF",  hidden = true },  -- find all files in workspace
+  { "<Leader>sv",  icon = { icon = "", color = "orange" }, desc = "Symbols 󰘶" },
+  { "<Leader>sV",  hidden = true },  -- find symbol in workspace
+  { "<Leader>sb",  icon = { icon = "", color = "orange" }, desc = "Breakpoints 󰘶", hidden = not cmake_project },
+  { "<Leader>sB",  hidden = true },  -- find breakpoint in workspace
+
+  { "<Leader>v",   icon = { icon = "", color = "green"  }, group = "Debug 󰅂", hidden = not cmake_project },
+  { "<Leader>vv",  icon = { icon = "", color = "green"  }, desc = "View", hidden = not cmake_project },
+  { "<Leader>vs",  icon = { icon = "", color = "yellow" }, desc = "Scopes", hidden = not cmake_project },
+  { "<Leader>vt",  icon = { icon = "", color = "yellow" }, desc = "Threads", hidden = not cmake_project },
+  { "<Leader>vb",  icon = { icon = "", color = "orange" }, desc = "Breakpoints", hidden = not cmake_project },
+  { "<Leader>vw",  icon = { icon = "", color = "orange" }, desc = "Watches", hidden = not cmake_project },
+
+  { "<Leader>c",   icon = { icon = "", color = "green"  }, group = "CMake 󰅂", hidden = not cmake_project },
+  { "<Leader>cc",  icon = { icon = "", color = "green"  }, desc = "Configure 󰘶", hidden = not cmake_project },
+  { "<Leader>cC",  hidden = true },  -- select configuration preset
+  { "<Leader>cs",  icon = { icon = "󱌢", color = "yellow" }, desc = "Select 󰘶", hidden = not cmake_project },
+  { "<Leader>cS",  hidden = true },  -- select build target
+  { "<Leader>cb",  icon = { icon = "󱌢", color = "yellow" }, desc = "Build 󰘶", hidden = not cmake_project },
+  { "<Leader>cB",  hidden = true },  -- build all
+  { "<Leader>cr",  icon = { icon = "", color = "orange" }, desc = "Clean 󰘶", hidden = not cmake_project },
+  { "<Leader>cR",  hidden = true },  -- clean rebuild
+  { "<Leader>ct",  icon = { icon = "", color = "blue"   }, desc = "Target", hidden = not cmake_project },
+  { "<Leader>cd",  icon = { icon = "", color = "red"    }, desc = "Debug", hidden = not cmake_project },
+  { "<Leader>cl",  icon = { icon = "", color = "red"    }, desc = "Start", hidden = not cmake_project },
+
+  { "<Leader>t",   icon = { icon = "󰆍", color = "orange" }, desc = "Output", hidden = not cmake_project },
+  { "<Leader>x",   icon = { icon = "", color = "red"    }, desc = "Stop", hidden = not cmake_project },
+  { "<Leader>q",   icon = { icon = "󰈆", color = "red"    }, desc = "Exit" },
+})
+
+-- Conflicts
+vim.api.nvim_create_autocmd("User", {
+  pattern = "GitConflictDetected",
+  callback = function()
+    local buf = vim.api.nvim_get_current_buf()
+    local mode = { "n", "v" }
+    require("which-key").add({
+      { "c", group = "Choose", buffer = buf, mode = mode },
+      { "co",      icon = { icon = "", color = "blue"   }, desc = "Ours", buffer = buf, mode = mode },
+      { "ct",      icon = { icon = "", color = "green"  }, desc = "Theirs", buffer = buf, mode = mode },
+      { "cb",      icon = { icon = "", color = "purple" }, desc = "Both", buffer = buf, mode = mode },
+      { "c0",      icon = { icon = "󰈆", color = "red"    }, desc = "None", buffer = buf, mode = mode },
+    })
+  end,
 })

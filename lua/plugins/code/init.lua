@@ -48,15 +48,15 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end, { buffer = args.buf, desc = "Hover" })
     vim.keymap.set("n", "<Leader>r", vim.lsp.buf.rename, { buffer = args.buf })
     -- Format
-    vim.keymap.set("n", "<Leader>ff", function()
+    vim.keymap.set("n", "<Leader>f", function()
       vim.cmd("normal! V")
       vim.lsp.buf.format({ async = true })
       vim.api.nvim_input("<Esc>")
     end, { buffer = args.buf })
-    vim.keymap.set("v", "<Leader>ff", function()
+    vim.keymap.set("v", "<Leader>f", function()
       vim.lsp.buf.format({ async = true })
     end, { buffer = args.buf })
-    vim.keymap.set("n", "<Leader>fa", function()
+    vim.keymap.set("n", "<Leader>F", function()
       vim.lsp.buf.format({ async = true })
     end, { buffer = args.buf })
   end,

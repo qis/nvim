@@ -10,6 +10,7 @@ end
 
 bootstrap("https://github.com/folke/tokyonight.nvim")
 bootstrap("https://github.com/xiyaowong/transparent.nvim")
+bootstrap("https://github.com/akinsho/git-conflict.nvim")
 bootstrap("https://github.com/FabijanZulj/blame.nvim")
 bootstrap("https://github.com/lewis6991/gitsigns.nvim")
 bootstrap("https://github.com/nvim-tree/nvim-web-devicons")
@@ -71,6 +72,10 @@ vim.api.nvim_set_hl(0, "NormalNC", { bg = "NONE", fg = "NONE" })
 vim.api.nvim_set_hl(0, "FloatBorder", { bg = "none", fg = "#7aa2f7" })
 vim.api.nvim_set_hl(0, "WhichKeyNormal", { link = "NormalFloat" })
 vim.api.nvim_set_hl(0, "WhichKeyTitle", { link = "NormalFloat" })
+
+-- Conflict resolution in the working buffer itself.
+vim.cmd.packadd("git-conflict.nvim")
+require("git-conflict").setup({})
 
 -- Inline code in comments: parsers capture the whole comment and nothing inside
 -- it, so give backtick spans the colour markdown inline code uses.

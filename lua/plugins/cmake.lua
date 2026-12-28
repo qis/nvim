@@ -564,18 +564,6 @@ end
 vim.keymap.set("t", "<C-Up>", "<C-\\><C-n><C-y>")
 vim.keymap.set("t", "<C-Down>", "<C-\\><C-n><C-e>")
 
--- Quickfix
-vim.keymap.set({ "n", "t" }, "<F1>", function() pcall(vim.cmd.colder) end)
-vim.keymap.set({ "n", "t" }, "<F2>", function() pcall(vim.cmd.cnewer) end)
-vim.keymap.set({ "n", "t" }, "<F3>", function()
-  local qf_winid = vim.fn.getqflist({ winid = 1 }).winid
-  if qf_winid ~= 0 and vim.api.nvim_win_is_valid(qf_winid) then
-    vim.api.nvim_win_close(qf_winid, true)
-    return
-  end
-  vim.cmd("botright 10copen")
-end)
-
 -- Pause. A pause arrives as an exception stop at an arbitrary PC, usually in
 -- libc, so remember the thread and whether the debuggee is currently stopped.
 local paused = nil
@@ -804,16 +792,17 @@ vim.keymap.set("n", "<Leader>cc", function()
   cmake.generate({ bang = false, fargs = {} })
 end)
 vim.keymap.set("n", "<Leader>cr", function()
-  cmake.clean(function()
-    cmake.build()
-  end)
+  cmake.clean()
 end)
+vim.keymap.set("n", "<Leader>cR", function()
+  cmake.build({ bang = true })
+end)
+vim.keymap.set("n", "<Leader>cd", function() cmake.debug({}) end)
 
 vim.keymap.set("n", "<Leader>cb", function() cmake.build() end)
-vim.keymap.set("n", "<Leader>csc", function() cmake.select_configure_preset() end)
-vim.keymap.set("n", "<Leader>csb", function() cmake.select_build_target(false) end)
-vim.keymap.set("n", "<Leader>csd", function() cmake.select_launch_target(false) end)
-vim.keymap.set("n", "<Leader>css", function()
+vim.keymap.set("n", "<Leader>cB", function() cmake.build({ fargs = { "all" } }) end)
+vim.keymap.set("n", "<Leader>cC", function() cmake.select_configure_preset() end)
+vim.keymap.set("n", "<Leader>cs", function()
   local types = build_configurations(configure_preset())
   if not types then
     vim.notify("Build configuration needs a multi-config preset", vim.log.levels.INFO)
@@ -821,10 +810,11 @@ vim.keymap.set("n", "<Leader>css", function()
   end
   select_build_configuration(types)
 end)
+vim.keymap.set("n", "<Leader>cS", function() cmake.select_build_target(false) end)
+vim.keymap.set("n", "<Leader>ct", function() cmake.select_launch_target(false) end)
 vim.keymap.set("n", "<Leader>cl", function()
-  local names = {}
-  for _, client in ipairs(vim.lsp.get_clients()) do names[client.name] = true end
-  restart_lsp(vim.tbl_keys(names))
+  local target = cmake.get_launch_target()
+  cmake.run(target and { target = target } or {})
 end)
 vim.keymap.set("n", "<Leader>x", function()
   if dap.session() then dap.terminate() end

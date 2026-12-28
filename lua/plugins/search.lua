@@ -137,6 +137,25 @@ end
 
 local M = {
   dap_breakpoints = fzf.dap_breakpoints,
+  dap_breakpoints_buffer = function()
+    local ok, breakpoints = pcall(require, "dap.breakpoints")
+    if not ok then return end
+    local buf = vim.api.nvim_get_current_buf()
+    local entries = breakpoints.get(buf) or {}
+    local items, lookup = {}, {}
+    for _, bp in ipairs(entries[buf] or {}) do
+      local text = ("%d: %s"):format(bp.line, (vim.api.nvim_buf_get_lines(buf, bp.line - 1, bp.line, false)[1] or ""):gsub("^%s+", ""))
+      items[#items + 1] = text
+      lookup[text] = bp.line
+    end
+    if #items == 0 then
+      vim.notify("No breakpoints in this buffer", vim.log.levels.INFO)
+      return
+    end
+    vim.ui.select(items, { prompt = "Breakpoints" }, function(choice)
+      if choice then vim.api.nvim_win_set_cursor(0, { lookup[choice], 0 }) end
+    end)
+  end,
   diagnostics_document = fzf.diagnostics_document,
   diagnostics_workspace = fzf.diagnostics_workspace,
   files = function() fzf.files({ no_ignore = true, winopts = { preview = { layout = "horizontal" } } }) end,
@@ -148,6 +167,12 @@ local M = {
       _G.blame_loaded = true
     end
     vim.cmd("BlameToggle window")
+  end,
+  git_conflicts = function()
+    fzf.git_diff(vim.tbl_deep_extend("force", preview_down_70, {
+      cmd = "git --no-pager diff --color=always --name-only --diff-filter=U",
+      prompt = "Merge ❯ ",
+    }))
   end,
   git_bcommits = function() fzf.git_bcommits(preview_down_70) end,
   git_commits = function() fzf.git_commits(preview_down_70) end,
