@@ -113,32 +113,42 @@ vim.api.nvim_create_autocmd({ "FileType", "TextChanged", "TextChangedI" }, {
 local comment_code_ns = vim.api.nvim_create_namespace("plugins.core.comment-code")
 local comment_code_timer = assert(vim.uv.new_timer())
 
+-- Comment-only query: iterating the full highlighting query to filter for
+-- comments made the pass 10x more expensive than it needed to be.
+local comment_queries = {}
+
 local function highlight_comment_code(buf)
   vim.api.nvim_buf_clear_namespace(buf, comment_code_ns, 0, -1)
+  local filetype = vim.bo[buf].filetype
+  if filetype ~= "c" and filetype ~= "cpp" then return end
   local ok, parser = pcall(vim.treesitter.get_parser, buf, nil, { error = false })
   if not ok or not parser then return end
-  local query = vim.treesitter.query.get(parser:lang(), "highlights")
-  if not query then return end
+  local lang = parser:lang()
+  local query = comment_queries[lang]
+  if not query then
+    local ok_query, parsed = pcall(vim.treesitter.query.parse, lang, "(comment) @comment")
+    if not ok_query or not parsed then return end
+    comment_queries[lang] = parsed
+    query = parsed
+  end
   parser:parse()
   for _, tree in ipairs(parser:trees()) do
-    for id, node in query:iter_captures(tree:root(), buf) do
-      if query.captures[id] == "comment" then
-        local row, col = node:range()
-        local offset = 0
-        for line in (vim.treesitter.get_node_text(node, buf) .. "\n"):gmatch("(.-)\n") do
-          local start = 1
-          while true do
-            local from, to = line:find("`([^`]+)`", start)
-            if not from then break end
-            local shift = offset == 0 and col or 0
-            vim.api.nvim_buf_set_extmark(buf, comment_code_ns, row + offset, shift + from, {
-              end_col = shift + to - 1,
-              hl_group = "@markup.raw.markdown_inline",
-            })
-            start = to + 1
-          end
-          offset = offset + 1
+    for _, node in query:iter_captures(tree:root(), buf) do
+      local row, col = node:range()
+      local offset = 0
+      for line in (vim.treesitter.get_node_text(node, buf) .. "\n"):gmatch("(.-)\n") do
+        local start = 1
+        while true do
+          local from, to = line:find("`([^`]+)`", start)
+          if not from then break end
+          local shift = offset == 0 and col or 0
+          vim.api.nvim_buf_set_extmark(buf, comment_code_ns, row + offset, shift + from, {
+            end_col = shift + to - 1,
+            hl_group = "@markup.raw.markdown_inline",
+          })
+          start = to + 1
         end
+        offset = offset + 1
       end
     end
   end
@@ -200,17 +210,42 @@ local function highlight_markdown_ticks(buf)
   end
 end
 
+-- Doc comments (`///`) longer than 80 columns from the marker are flagged red,
+-- above the inline-code marks so the overflow wins even over `code`.
+local comment_overflow_ns = vim.api.nvim_create_namespace("plugins.core.comment-overflow")
+vim.api.nvim_set_hl(0, "CommentOverflow", { fg = "#f7768e" })
+
+local function highlight_comment_overflow(buf)
+  vim.api.nvim_buf_clear_namespace(buf, comment_overflow_ns, 0, -1)
+  local filetype = vim.bo[buf].filetype
+  if filetype ~= "c" and filetype ~= "cpp" then return end
+  for row, text in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    local start = text:find("///", 1, true)
+    if start and text:sub(1, start - 1):match("^%s*$") then
+      local limit = start - 1 + 80
+      if #text > limit then
+        vim.api.nvim_buf_set_extmark(buf, comment_overflow_ns, row - 1, limit, {
+          end_col = #text,
+          hl_group = "CommentOverflow",
+          priority = 5000,
+        })
+      end
+    end
+  end
+end
+
 local function schedule_comment_code(buf)
   comment_code_timer:stop()
   comment_code_timer:start(150, 0, vim.schedule_wrap(function()
     if not vim.api.nvim_buf_is_valid(buf) then return end
     highlight_comment_code(buf)
+    highlight_comment_overflow(buf)
     highlight_markdown_comments(buf)
     highlight_markdown_ticks(buf)
   end))
 end
 
-vim.api.nvim_create_autocmd({ "FileType", "TextChanged", "InsertLeave" }, {
+vim.api.nvim_create_autocmd({ "FileType", "TextChanged", "TextChangedI", "InsertLeave" }, {
   callback = function(args)
     if vim.bo[args.buf].buftype == "" then schedule_comment_code(args.buf) end
   end,
