@@ -77,6 +77,37 @@ vim.api.nvim_set_hl(0, "WhichKeyTitle", { link = "NormalFloat" })
 vim.cmd.packadd("git-conflict.nvim")
 require("git-conflict").setup({})
 
+-- gitcommit: the summary overflows its 50 columns in italics (the syntax file
+-- already splits it), body lines are flagged after 72 columns with extmarks
+-- because the column anchors in a syntax pattern do not land where expected.
+vim.api.nvim_set_hl(0, "gitcommitOverflow", { fg = "#f7768e", italic = true })
+vim.api.nvim_set_hl(0, "gitcommitBodyOverflow", { fg = "#f7768e" })
+
+local gitcommit_ns = vim.api.nvim_create_namespace("plugins.core.gitcommit")
+
+local function mark_body_overflow(buf)
+  vim.api.nvim_buf_clear_namespace(buf, gitcommit_ns, 0, -1)
+  if vim.bo[buf].filetype ~= "gitcommit" then return end
+  local lines = vim.api.nvim_buf_get_lines(buf, 1, -1, false)
+  for index, text in ipairs(lines) do
+    if #text > 72 and not text:match("^#") then
+      vim.api.nvim_buf_set_extmark(buf, gitcommit_ns, index, 72, {
+        end_col = #text,
+        hl_group = "gitcommitBodyOverflow",
+      })
+    end
+  end
+end
+
+vim.api.nvim_create_autocmd({ "FileType", "TextChanged", "TextChangedI" }, {
+  callback = function(args)
+    if vim.bo[args.buf].filetype ~= "gitcommit" then return end
+    vim.defer_fn(function()
+      if vim.api.nvim_buf_is_valid(args.buf) then mark_body_overflow(args.buf) end
+    end, 100)
+  end,
+})
+
 -- Inline code in comments: parsers capture the whole comment and nothing inside
 -- it, so give backtick spans the colour markdown inline code uses.
 local comment_code_ns = vim.api.nvim_create_namespace("plugins.core.comment-code")

@@ -1,5 +1,11 @@
 -- C++
-local clangd = { ace .. "/bin/clangd", "--background-index", "--experimental-modules-support", "--header-insertion=never" }
+local clangd = {
+  ace .. "/bin/clangd",
+  "--background-index",
+  "--background-index-priority=background",
+  "--experimental-modules-support",
+  "--header-insertion=never",
+}
 if _G.cmake_compile_commands then
   clangd[#clangd + 1] = "--compile-commands-dir=" .. _G.cmake_compile_commands
 end

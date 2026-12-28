@@ -12,6 +12,21 @@ vim.opt.autochdir = false
 vim.opt.autoread = true
 vim.opt.breakindent = true
 vim.opt.clipboard = "unnamedplus"
+-- Clipboard helpers: WSL bridges into Windows through win32yank, native Linux
+-- uses wl-clipboard. Naming them skips the provider's startup search.
+if vim.fn.executable("win32yank.exe") == 1 then
+  vim.g.clipboard = {
+    name = "win32yank-wsl",
+    copy = { ["+"] = { "win32yank.exe", "-i", "--crlf" }, ["*"] = { "win32yank.exe", "-i", "--crlf" } },
+    paste = { ["+"] = { "win32yank.exe", "-o", "--lf" }, ["*"] = { "win32yank.exe", "-o", "--lf" } },
+  }
+else
+  vim.g.clipboard = {
+    name = "wl-clipboard",
+    copy = { ["+"] = { "wl-copy" }, ["*"] = { "wl-copy" } },
+    paste = { ["+"] = { "wl-paste", "-n" }, ["*"] = { "wl-paste", "-n" } },
+  }
+end
 vim.opt.fillchars = { eob = " " }
 vim.opt.linebreak = true
 vim.opt.mouse = "nvi"
@@ -92,6 +107,8 @@ vim.keymap.set("n", "<Leader>e", function()
 end)
 
 -- Code
+vim.filetype.add({ extension = { ccm = "cpp" } })
+
 vim.api.nvim_create_autocmd("FileType", {
   once = true,
   pattern = { "lua" },
