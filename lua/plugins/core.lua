@@ -252,6 +252,37 @@ vim.api.nvim_create_autocmd({ "FileType", "TextChanged", "TextChangedI", "Insert
 })
 
 -- Bufferline
+-- Bufferline rows belong to the editor: clicking one must never retarget a
+-- special window (shell/run popup, dap-view with winfixbuf, quickfix, ...).
+local function open_in_editor(id)
+  if not vim.api.nvim_buf_is_valid(id) then return end
+  local function is_editor(win)
+    if not vim.api.nvim_win_is_valid(win) then return false end
+    local buf = vim.api.nvim_win_get_buf(win)
+    return vim.bo[buf].buftype == "" and not vim.wo[win].winfixbuf
+  end
+  local target
+  if is_editor(vim.api.nvim_get_current_win()) then
+    target = vim.api.nvim_get_current_win()
+  end
+  if not target then
+    for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if is_editor(win) then
+        target = win
+        break
+      end
+    end
+  end
+  if not target then
+    -- Only special windows are visible: leave them alone instead of forcing a
+    -- buffer into a terminal popup or a fixed (dap-view/quickfix) window.
+    vim.notify("No editor window to open the buffer in", vim.log.levels.WARN)
+    return
+  end
+  vim.api.nvim_set_current_win(target)
+  vim.api.nvim_win_set_buf(target, id)
+end
+
 vim.cmd.packadd("bufferline.nvim")
 require("bufferline").setup({
   options = {
@@ -261,6 +292,7 @@ require("bufferline").setup({
     show_close_icon = false,
     show_buffer_close_icons = false,
     show_tab_indicators = false,
+    left_mouse_command = function(id) open_in_editor(id) end,
     custom_filter = function(bufnr)
       local bt = vim.bo[bufnr].ft
       if bt == "qf" then
@@ -428,7 +460,7 @@ local shell_buf, shell_win = nil, nil
 
 function M.float(buf, focus)
   local width, height = math.floor(vim.o.columns * 0.9), math.floor(vim.o.lines * 0.9)
-  return vim.api.nvim_open_win(buf, focus, {
+  local win = vim.api.nvim_open_win(buf, focus, {
     relative = "editor",
     width = width,
     height = height,
@@ -437,6 +469,10 @@ function M.float(buf, focus)
     border = "rounded",
     style = "minimal",
   })
+  -- Terminal and output popups own their buffer; bufferline clicks must not
+  -- retarget them.
+  vim.api.nvim_set_option_value("winfixbuf", true, { win = win })
+  return win
 end
 
 function M.toggle_shell()

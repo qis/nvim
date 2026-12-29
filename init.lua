@@ -131,15 +131,124 @@ vim.api.nvim_create_autocmd("FileType", {
   end,
 })
 
+-- :q in an editor window closes that tab through bufferline, so the utility
+-- windows below (dap-view, cmake output) stay exactly as they are. In any
+-- other window the command keeps its normal meaning.
+function _G.in_editor_window()
+  local win = vim.api.nvim_get_current_win()
+  local buf = vim.api.nvim_get_current_buf()
+  return vim.bo[buf].buftype == "" and not vim.wo[win].winfixbuf
+end
+
+-- :q wants to quit the window; in an editor with more files, close the tab
+-- instead and wipe the one-time E173 that Vim prints for the continued quit.
+vim.api.nvim_create_autocmd("QuitPre", {
+  callback = function()
+    if not _G.in_editor_window() then return end
+    local bufs = vim.tbl_filter(function(buf)
+      return vim.bo[buf].buflisted and vim.bo[buf].buftype == "" and vim.api.nvim_buf_get_name(buf) ~= ""
+    end, vim.api.nvim_list_bufs())
+    if #bufs <= 1 then return end
+    -- Only the single-window case needs this: Vim refuses to quit with E173.
+    -- With utility windows around, :q really closes the editor window and
+    -- WinClosed restores the next file in its place.
+    if #vim.api.nvim_list_wins() > 1 then return end
+    vim.schedule(function()
+      _G.quit_editor()
+      vim.api.nvim_echo({ { "" } }, false, {})
+    end)
+  end,
+})
+
+-- The editor window must never close while utility windows (dap-view, cmake
+-- output) are still around: :q may take it down, so put the last edited buffer
+-- back into a fresh editor window instead of leaving an unusable layout.
+_G.last_editor_buf = nil
+
+vim.api.nvim_create_autocmd("BufEnter", {
+  callback = function(args)
+    local win = vim.api.nvim_get_current_win()
+    if vim.bo[args.buf].buftype == "" and not vim.wo[win].winfixbuf then
+      _G.last_editor_buf = args.buf
+    end
+  end,
+})
+
+vim.api.nvim_create_autocmd("WinClosed", {
+  callback = function()
+    vim.schedule(function()
+      local editors, total = 0, 0
+      for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+        total = total + 1
+        local buf = vim.api.nvim_win_get_buf(win)
+        if vim.bo[buf].buftype == "" and not vim.wo[win].winfixbuf then editors = editors + 1 end
+      end
+      if total == 0 or editors > 0 then return end
+      -- Treat the closed window as "tab closed": show the next file, the way
+      -- <Leader>q does, but never leave an empty editor window.
+      local bufs = vim.tbl_filter(function(buf)
+        return vim.bo[buf].buflisted and vim.bo[buf].buftype == "" and vim.api.nvim_buf_get_name(buf) ~= ""
+      end, vim.api.nvim_list_bufs())
+      local closed = _G.last_editor_buf
+      local next_buf = bufs[1] == closed and bufs[2] or bufs[1]
+      if next_buf then
+        local splitbelow = vim.o.splitbelow
+        vim.o.splitbelow = false
+        vim.cmd("sbuffer " .. next_buf)
+        vim.o.splitbelow = splitbelow
+        -- The tab really closed: drop the saved buffer Vim left hidden.
+        if closed and vim.api.nvim_buf_is_valid(closed) and not vim.bo[closed].modified then
+          pcall(vim.api.nvim_buf_delete, closed, {})
+        end
+      end
+    end)
+  end,
+})
+
 -- Keymaps
+-- Cycle only the buffers the bufferline shows: dap buffers are unlisted but
+-- BufferLineCycle* still visited them, resurrecting the debug window.
+local function cycle_buffer(step)
+  local bufs = vim.tbl_filter(function(buf)
+    return vim.bo[buf].buflisted and vim.bo[buf].buftype == ""
+      and not vim.api.nvim_buf_get_name(buf):find("dap-", 1, true)
+  end, vim.api.nvim_list_bufs())
+  table.sort(bufs)
+  local current = vim.api.nvim_get_current_buf()
+  local index = 1
+  for i, buf in ipairs(bufs) do
+    if buf == current then index = i break end
+  end
+  local target = bufs[((index - 1 + step) % #bufs) + 1]
+  if not target then return end
+  -- Same rule as bufferline clicks: cycle in an editor window, never in a
+  -- pinned utility window (dap-view, terminal popup, quickfix).
+  local win = vim.api.nvim_get_current_win()
+  local function editor(win_)
+    if not vim.api.nvim_win_is_valid(win_) then return false end
+    return vim.bo[vim.api.nvim_win_get_buf(win_)].buftype == "" and not vim.wo[win_].winfixbuf
+  end
+  if not editor(win) then
+    for _, candidate in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+      if editor(candidate) then
+        win = candidate
+        break
+      end
+    end
+    if not editor(win) then return end
+    vim.api.nvim_set_current_win(win)
+  end
+  vim.api.nvim_win_set_buf(win, target)
+end
+
 for _, map in ipairs({
-  { "<A-Left>", "BufferLineCyclePrev" },
-  { "<A-Right>", "BufferLineCycleNext" },
-  { "<A-Up>", "BufferLineMovePrev" },
-  { "<A-Down>", "BufferLineMoveNext" },
+  { "<A-Left>", function() cycle_buffer(-1) end },
+  { "<A-Right>", function() cycle_buffer(1) end },
+  { "<A-Up>", "<cmd>BufferLineMovePrev<CR>" },
+  { "<A-Down>", "<cmd>BufferLineMoveNext<CR>" },
 }) do
-  vim.keymap.set("n", map[1], "<cmd>" .. map[2] .. "<CR>")
-  vim.keymap.set("i", map[1], "<C-o><cmd>" .. map[2] .. "<CR>")
+  vim.keymap.set("n", map[1], map[2])
+  vim.keymap.set("i", map[1], map[2])
 end
 
 vim.keymap.set("n", "U", "<C-r>")
@@ -222,7 +331,10 @@ vim.keymap.set({ "n", "i" }, "<S-PageDown>", function()
   vim.fn.winrestview(view)
 end)
 
-vim.keymap.set("n", "<Leader>q", function()
+-- Closing the editor: floats first, then the current tab; the last file asks
+-- to save via confirm. Shared by <Leader>q and the :q command.
+function _G.quit_editor()
+  vim.schedule(function() vim.api.nvim_echo({ { "" } }, false, {}) end)
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     if vim.api.nvim_win_get_config(win).relative ~= "" then
       vim.api.nvim_win_close(win, false)
@@ -238,12 +350,21 @@ vim.keymap.set("n", "<Leader>q", function()
     vim.cmd("confirm qall")
     return
   end
+  -- Ask before touching the layout: cancelling must not select another tab.
+  if vim.bo[current].modified then
+    local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(current), ":t")
+    local choice = vim.fn.confirm(("Save changes to \"%s\"?"):format(name), "&Yes\n&No\n&Cancel", 1)
+    if choice == 0 or choice == 3 then return end
+    if choice == 1 then vim.api.nvim_buf_call(current, function() vim.cmd("silent write") end) end
+  end
   local next_buf = bufs[1] == current and bufs[2] or bufs[1]
   if next_buf then
     vim.api.nvim_win_set_buf(0, next_buf)
-    pcall(vim.cmd, "confirm bdelete " .. current)
+    pcall(vim.api.nvim_buf_delete, current, { force = true })
   end
-end)
+end
+
+vim.keymap.set("n", "<Leader>q", _G.quit_editor)
 
 vim.keymap.set({ "n", "t" }, "<F4>", require("plugins.core").toggle_shell)
 
@@ -274,7 +395,7 @@ vim.keymap.set("n", "<Esc>", function()
     vim.cmd("cclose")
     closed = true
   end
-  if not closed and _G.cmake then pcall(function() require("dap-view").close() end) end
+  if _G.cmake then pcall(_G.dapview_hide) end
 end)
 
 -- Search

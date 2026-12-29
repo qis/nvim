@@ -28,7 +28,10 @@ dapview.setup({
     },
   },
   windows = { size = 0.28, position = "below" },
-  auto_toggle = "open",
+  -- Only our keys (F5/F8-F11, \vv/\vs/...) and the session lifecycle open the
+  -- debug window; tabs and buffers never do.
+  follow_tab = false,
+  auto_toggle = false,
 })
 
 -- The winbar sections are tabs of their own: take the buffer tab colours but
@@ -43,6 +46,47 @@ vim.api.nvim_set_hl(0, "NvimDapViewTabFill", {})
 vim.api.nvim_set_hl(0, "NvimDapViewTabSeparator", { fg = tab_fg("BufferInactive") })
 vim.api.nvim_set_hl(0, "NvimDapViewTabSelectedSeparator", { fg = tab_fg("BufferCurrent") })
 
+-- The debug window stays hidden once Esc closed it, even if some plugin
+-- re-opens the window on a buffer switch; explicit opens clear the flag.
+_G.dapview_hidden = false
+_G.dapview_hidden_win = nil
+
+-- Hiding keeps the existing window/buffer: reopening shows the same window
+-- instead of building a fresh one on every buffer switch.
+_G.dapview_show = function()
+  local state = require("dap-view.state")
+  local win = _G.dapview_hidden_win
+  if win and vim.api.nvim_win_is_valid(win) then
+    state.winnr = win
+    _G.dapview_hidden_win = nil
+    _G.dapview_hidden = false
+    return true
+  end
+  return false
+end
+
+_G.dapview_hide = function()
+  local state = require("dap-view.state")
+  if state.winnr and vim.api.nvim_win_is_valid(state.winnr) then
+    _G.dapview_hidden_win = state.winnr
+    vim.api.nvim_win_hide(state.winnr)
+    state.winnr = nil
+  end
+  _G.dapview_hidden = true
+end
+
+-- dap-view restores its window on SessionLoadPost unconditionally; once Esc
+-- hid it, copying the view back would resurrect it (and can crash the REPL).
+local vim_sessions = require("dap-view.vim-sessions")
+local load_session_hook = vim_sessions.load_session_hook
+vim_sessions.load_session_hook = function()
+  -- Only restore on a real session load: when the view is hidden, restoring
+  -- would resurrect it; when it is open, restoring would reset the section.
+  local state = require("dap-view.state")
+  if _G.dapview_hidden or (state.winnr and vim.api.nvim_win_is_valid(state.winnr)) then return end
+  load_session_hook()
+end
+
 -- Open the debug window on a given view, and leave it with Esc.
 for _, entry in ipairs({
   { "v", "repl" },
@@ -53,7 +97,10 @@ for _, entry in ipairs({
 }) do
   vim.keymap.set("n", "<Leader>v" .. entry[1], function()
     require("dap-view.state").current_section = entry[2]
-    dapview.open()
+    if not _G.dapview_show() then
+      _G.dapview_hidden = false
+      dapview.open()
+    end
   end)
 end
 
@@ -64,7 +111,10 @@ vim.keymap.set("n", "<Leader>w", function()
     vim.notify("No expression under the cursor", vim.log.levels.INFO)
     return
   end
-  dapview.open()
+  if not _G.dapview_show() then
+    _G.dapview_hidden = false
+    dapview.open()
+  end
   vim.schedule(function()
     local state = require("dap-view.state")
     if state.watched_expressions[expr] then
@@ -795,7 +845,12 @@ end
 -- Re-open the debug window (keeping its remembered view) when stepping.
 local function debug_window()
   local state = require("dap-view.state")
-  if not (state.winnr and vim.api.nvim_win_is_valid(state.winnr)) then dapview.open() end
+  if not (state.winnr and vim.api.nvim_win_is_valid(state.winnr)) then
+    if not _G.dapview_show() then
+      _G.dapview_hidden = false
+      dapview.open()
+    end
+  end
 end
 
 -- Debug/Continue
