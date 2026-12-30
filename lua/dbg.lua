@@ -229,6 +229,7 @@ return function(tools)
   dap.listeners.after.event_initialized[id] = function()
     paused, last_thread = false, nil
     state.current_section = "repl"
+    show()
   end
   dap.listeners.after.event_continued[id] = function() paused = false end
   dap.listeners.after.event_terminated[id] = function() paused = nil end
@@ -272,7 +273,7 @@ return function(tools)
   end
 
   -- Projects may replace the adapter setup; res/nvim.lua expects the global.
-  -- Without an override, use ACE's lldb-dap and open the view with the session.
+  -- Without an override, use ACE's lldb-dap.
   _G.cmake = tools
   local overrides = uv.cwd() .. "/res/nvim.lua"
   if uv.fs_stat(overrides) then
@@ -281,10 +282,6 @@ return function(tools)
     dap.adapters.lldb = {
       type = "executable",
       command = ace .. "/bin/lldb-dap",
-      enrich_config = function(config, on_config)
-        on_config(config)
-        view.open()
-      end,
     }
   end
 end
