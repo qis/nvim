@@ -19,6 +19,7 @@ local plugins = {
   "igorlfs/nvim-dap-view",
 }
 
+-- Only languages that treesitter actually highlights; comment injection stays off.
 local parsers = {
   "lua",
   "cpp",
@@ -41,6 +42,7 @@ local function run(command)
   return result.code == 0
 end
 
+-- Prebuilt LuaLS exists for Linux x64 only; elsewhere it must be on PATH.
 local function lua_ls()
   local dir = data .. "/lua-language-server"
   local machine = vim.uv.os_uname()

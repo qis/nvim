@@ -8,11 +8,14 @@ require("tokyonight").setup({
   styles = { sidebars = "transparent", floats = "transparent" },
   on_highlights = function(hl)
     -- The terminal supplies both background and default text color.
-    hl.Normal, hl.NormalNC = {}, {}
+    hl.Normal = {}
+    hl.NormalNC = {}
+
     -- Todo keeps its yellow background; with it cleared the dark fg disappears.
     for _, name in ipairs({ "StatusLine", "StatusLineNC", "TabLine", "TabLineFill", "NormalFloat", "Pmenu" }) do
       if hl[name] then hl[name].bg = "NONE" end
     end
+
     -- Markdown rendering stays transparent: headings, code blocks and inline code.
     for name, attrs in pairs(hl) do
       if (name:match("^@markup%.heading") or name:match("^RenderMarkdown")
@@ -20,22 +23,39 @@ require("tokyonight").setup({
         attrs.bg = "NONE"
       end
     end
+
     -- Italic only for markdown emphasis; everything else is upright.
     for name, attrs in pairs(hl) do
       if type(attrs) == "table" and name ~= "@markup.emphasis" and name ~= "@markup.italic" then
         attrs.italic = nil
       end
     end
-    hl["@markup.strong"] = { fg = "#f0faf5", bold = true }
-    hl["@markup.italic"] = { fg = "#f0faf5", italic = true }
-    hl["@markup.emphasis"] = { fg = "#f0faf5", italic = true }
-    hl.TabLine = { fg = "#545c7e" }
-    hl.TabLineSel = { fg = "#c0caf5", bold = true }
-    hl.FloatBorder = { fg = "#7aa2f7" }
-    hl.WhichKeyNormal, hl.WhichKeyTitle = { link = "NormalFloat" }, { link = "NormalFloat" }
-    for name, fg in pairs({ Branch = "#9ece6a", CMake = "#e0af68", Type = "#bb9af7", Encoding = "#7dcfff",
-      Format = "#73daca", Position = "#9d7cd8", Normal = "#7eb8da", Insert = "#98be65", Visual = "#e0af68",
-      Command = "#bb9af7", Replace = "#f7768e", Terminal = "#2ac3de" }) do
+    hl["@markup.strong"]    = { fg    = "#f0faf5", bold = true }
+    hl["@markup.italic"]    = { fg    = "#f0faf5", italic = true }
+    hl["@markup.emphasis"]  = { fg    = "#f0faf5", italic = true }
+
+    -- UI Elements
+    hl.TabLine              = { fg    = "#545c7e" }
+    hl.TabLineSel           = { fg    = "#c0caf5", bold = true }
+    hl.FloatBorder          = { fg    = "#7aa2f7" }
+    hl.WhichKeyNormal       = { link  = "NormalFloat" }
+    hl.WhichKeyTitle        = { link  = "NormalFloat" }
+
+    -- Statusline segments use these groups; the mode chip reuses them as its background.
+    for name, fg in pairs({
+      Branch   = "#9ece6a",
+      CMake    = "#e0af68",
+      Type     = "#bb9af7",
+      Encoding = "#7dcfff",
+      Format   = "#73daca",
+      Position = "#9d7cd8",
+      Normal   = "#7eb8da",
+      Insert   = "#98be65",
+      Visual   = "#e0af68",
+      Command  = "#bb9af7",
+      Replace  = "#f7768e",
+      Terminal = "#2ac3de",
+    }) do
       hl["Status" .. name] = { fg = fg }
     end
     for _, name in ipairs({ "Normal", "Insert", "Visual", "Command", "Replace", "Terminal" }) do
@@ -43,12 +63,21 @@ require("tokyonight").setup({
     end
   end,
 })
+
 vim.cmd.colorscheme("tokyonight")
 
 local modes = {
-  n = { "NOR", "Normal" }, i = { "INS", "Insert" }, R = { "REP", "Replace" }, c = { "CMD", "Command" },
-  t = { "TRM", "Terminal" }, v = { "VIS", "Visual" }, V = { "VLN", "Visual" }, ["\22"] = { "VBK", "Visual" },
-  s = { "SEL", "Visual" }, S = { "SLN", "Visual" }, ["\19"] = { "SBK", "Visual" },
+  n       = { "NOR", "Normal"   },
+  i       = { "INS", "Insert"   },
+  R       = { "REP", "Replace"  },
+  c       = { "CMD", "Command"  },
+  t       = { "TRM", "Terminal" },
+  v       = { "VIS", "Visual"   },
+  V       = { "VLN", "Visual"   },
+  ["\22"] = { "VBK", "Visual"   },
+  s       = { "SEL", "Visual"   },
+  S       = { "SLN", "Visual"   },
+  ["\19"] = { "SBK", "Visual"   },
 }
 
 local function part(group, text)
@@ -58,13 +87,14 @@ end
 local M = {}
 
 function M.statusline()
+  -- The last statusline gets a window id; use that window's buffer, not the current one.
   local win = vim.g.statusline_winid
   local buf = api.nvim_win_get_buf(win)
   local mode = modes[api.nvim_get_mode().mode:sub(1, 1)] or modes.n
   local line = { "%#Mode" .. mode[2] .. "#" .. mode[1] }
 
   local branch = package.loaded.git and package.loaded.git.branch
-  if branch then line[#line + 1] = part("Branch", "\u{e0a0} " .. branch) end
+  if branch then line[#line + 1] = part("Branch", " " .. branch) end
 
   local cmake = package.loaded.cmake
   local info = type(cmake) == "table" and cmake.status()

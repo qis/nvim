@@ -9,11 +9,22 @@ require("neo-tree").setup({
   hide_root_node = true,
   default_component_configs = {
     indent = { with_expanders = true },
-    icon = { folder_closed = "󰉋", folder_open = "󰝰", folder_empty = "󰉌" },
+    icon = {
+      folder_closed = "󰉋",
+      folder_open   = "󰝰",
+      folder_empty  = "󰉌",
+    },
     git_status = {
       symbols = {
-        added = "\u{f457}", modified = "\u{f459}", deleted = "\u{f458}", renamed = "\u{f45a}",
-        untracked = "\u{f128}", ignored = "", unstaged = "\u{f459}", staged = "\u{f457}", conflict = "\u{e727}",
+        added     = "",
+        modified  = "",
+        deleted   = "",
+        renamed   = "",
+        untracked = "",
+        unstaged  = "",
+        staged    = "",
+        conflict  = "",
+        ignored   = "",
       },
     },
   },
@@ -22,7 +33,13 @@ require("neo-tree").setup({
     group_empty_dirs = true,
     hijack_netrw_behavior = "disabled",
     filtered_items = { visible = true, hide_dotfiles = false, hide_gitignored = false },
-    window = { mappings = { ["<Left>"] = "close_node", ["<Right>"] = "open", ["<Esc>"] = "close_window" } },
+    window = {
+      mappings = {
+        ["<Left>"]  = "close_node",
+        ["<Right>"] = "open",
+        ["<Esc>"]   = "close_window",
+      },
+    },
   },
   window = { popup = { title = "Files" } },
 })
@@ -39,6 +56,7 @@ vim.api.nvim_create_autocmd({ "WinEnter", "BufEnter", "WinLeave" }, {
   end,
 })
 
+-- A root directory shows the project; a file reveals itself inside it.
 return function(path)
   local root = vim.uv.cwd()
   local is_dir = vim.fn.isdirectory(path) == 1

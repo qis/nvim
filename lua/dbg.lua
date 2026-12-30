@@ -7,8 +7,9 @@ return function(tools)
   require("ansi")
 
   for name, sign in pairs({
-    Breakpoint = { "\u{ebb5}", "#f7768e" }, Stopped = { "\u{ebb4}", "#7dcfff" },
-    BreakpointRejected = { "\u{eabd}", "#565f89" },
+    Breakpoint         = { "", "#f7768e" },
+    Stopped            = { "", "#7dcfff" },
+    BreakpointRejected = { "", "#565f89" },
   }) do
     api.nvim_set_hl(0, "Dap" .. name .. "Sign", { fg = sign[2] })
     fn.sign_define("Dap" .. name, { text = sign[1], texthl = "Dap" .. name .. "Sign" })
@@ -105,7 +106,12 @@ return function(tools)
     fn.writefile({ next(saved) and vim.json.encode(saved) or "{}" }, store)
   end
 
-  api.nvim_create_autocmd("VimLeavePre", { callback = function() save(api.nvim_list_bufs()) end })
+  api.nvim_create_autocmd("VimLeavePre", {
+    callback = function()
+      save(api.nvim_list_bufs())
+    end,
+  })
+
   -- Closing a tab drops its breakpoints, so save them first.
   api.nvim_create_autocmd("BufUnload", {
     callback = function(args)
@@ -143,6 +149,7 @@ return function(tools)
   end
 
   -- Hide sources that do not exist here, and prefer the project's own files.
+  -- Filtered here, before dap picks the frame to jump to.
   dap.listeners.before.stackTrace[id] = function(_, err, response)
     if err or not response then return end
     local frames = response.stackFrames or {}
@@ -165,6 +172,7 @@ return function(tools)
     end
   end
 
+  -- A pause with no project frame: ask the other threads, a few attempts.
   dap.listeners.after.stackTrace[id] = function(session, err)
     if err or not remote then return end
     remote = false
@@ -264,6 +272,7 @@ return function(tools)
   end
 
   -- Projects may replace the adapter setup; res/nvim.lua expects the global.
+  -- Without an override, use ACE's lldb-dap and open the view with the session.
   _G.cmake = tools
   local overrides = uv.cwd() .. "/res/nvim.lua"
   if uv.fs_stat(overrides) then

@@ -4,11 +4,19 @@ local M = {}
 local watcher, mapped
 
 local pickers = {
-  gd = { "diff", "Diff" }, gD = { "diff_staged", "Diff staged" }, gf = { "buffer_commits", "Commits" },
-  gF = { "commits", "All commits" }, gc = { "compare", "Compare" }, gv = { "status", "Status" },
-  gs = { "stash", "Stash" }, gb = { "blame", "Blame" }, gx = { "conflicts", "Merge" }, gt = { "tags", "Tags" },
+  gd = { "diff",           "Diff" },
+  gD = { "diff_staged",    "Diff staged" },
+  gf = { "buffer_commits", "Commits" },
+  gF = { "commits",        "All commits" },
+  gc = { "compare",        "Compare" },
+  gv = { "status",         "Status" },
+  gs = { "stash",          "Stash" },
+  gb = { "blame",          "Blame" },
+  gx = { "conflicts",      "Merge" },
+  gt = { "tags",           "Tags" },
 }
 
+-- The pickers only exist while a repository does; map and unmap as the cwd moves.
 local function keys(enable)
   if enable == (mapped or false) then return end
   mapped = enable
@@ -50,6 +58,7 @@ function M.detect()
   local link = (first_line(dir) or ""):match("^gitdir: (.+)")
   if link then dir = link:sub(1, 1) == "/" and link or root .. "/" .. link end
   read_branch(dir)
+  -- Git changes HEAD outside nvim, so watch the file instead of polling.
   watcher = watcher or uv.new_fs_event()
   watcher:start(dir, {}, vim.schedule_wrap(function(_, name)
     if name == "HEAD" then read_branch(dir) end
@@ -67,12 +76,17 @@ local function attach()
     signs = true
     vim.cmd.packadd("gitsigns.nvim")
     require("gitsigns").setup({
-      signs = { delete = { text = "\u{f078}" }, topdelete = { text = "\u{f077}" }, changedelete = { text = "\u{f054}" } },
+      signs = {
+        delete       = { text = "" },
+        topdelete    = { text = "" },
+        changedelete = { text = "" },
+      },
       signs_staged_enable = false,
       attach_to_untracked = true,
       sign_priority = 1,
     })
   end
+  -- Only buffers containing markers need the conflict UI.
   if not conflicts and vim.fn.search("^<<<<<<< ", "nw") > 0 then
     conflicts = true
     vim.cmd.packadd("git-conflict.nvim")

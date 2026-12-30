@@ -37,27 +37,35 @@ vim.opt.winblend = 0
 vim.opt.wrap = true
 vim.lsp.log.set_level("off")
 
-vim.g.loaded_netrw, vim.g.loaded_netrwPlugin = 1, 1
+-- Disable built-in file explorer.
+vim.g.loaded_netrw = 1
+vim.g.loaded_netrwPlugin = 1
+
+-- Keep the providers from inspecting the system on every start.
 for _, provider in ipairs({ "node", "perl", "python3", "ruby" }) do
   vim.g["loaded_" .. provider .. "_provider"] = 0
 end
 
 vim.filetype.add({ extension = { ccm = "cpp" } })
 
--- First Run
-vim.api.nvim_create_user_command("Sync", function(a) require("sync")(a.bang) end, { bang = true })
+-- A missing plugin bootstrap means this is a fresh machine.
 if not vim.uv.fs_stat(vim.fn.stdpath("data") .. "/site/pack/plugins/opt/which-key.nvim") then
   require("sync")()
 end
 
--- Plugins
+-- Create command for manual sync.
+vim.api.nvim_create_user_command("Sync", function(a)
+  require("sync")(a.bang)
+end, { bang = true })
+
+-- Load plugins.
 require("ui")
 require("editor")
 require("edit")
 require("keys")
 require("git").detect()
 
--- Lazy Loaders
+-- Create lazy plugin loaders.
 local autocmd = vim.api.nvim_create_autocmd
 
 -- Run after the screen has been painted.
@@ -140,7 +148,7 @@ autocmd("BufEnter", {
   end,
 })
 
--- Return to the last cursor position.
+-- Restore the cursor from ShaDa; no view files are written.
 autocmd("BufReadPost", {
   callback = function(args)
     autocmd("BufWinEnter", {

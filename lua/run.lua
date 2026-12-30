@@ -39,7 +39,9 @@ local function open(buf)
   for name, value in pairs({ number = false, signcolumn = "no" }) do
     api.nvim_set_option_value(name, value, { scope = "local", win = win })
   end
+  -- Esc leaves terminal mode; the program is still running in this buffer.
   vim.keymap.set("t", "<Esc>", "<C-\\><C-n>", { buffer = buf })
+  -- The output is read-only; refuse keys that would start inserting into it.
   for _, key in ipairs({ "i", "a", "I", "A", "o", "O", "s", "S", "R", "C" }) do
     vim.keymap.set("n", key, "<Nop>", { buffer = buf })
   end

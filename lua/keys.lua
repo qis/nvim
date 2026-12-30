@@ -35,6 +35,7 @@ wk.setup({
     { "[", mode = { "n", "x" } },
     { "]", mode = { "n", "x" } },
   },
+  -- Bottom-right corner, small enough to read but not cover the buffer.
   win = { width = 28, height = { min = 4, max = 25 }, col = math.huge, row = -1, border = "rounded" },
 })
 
@@ -60,83 +61,86 @@ local function group(lhs, icon, color, name)
 end
 
 for _, side in ipairs({ "[", "]" }) do
-  add(side .. "%", "", "blue", "Match", { "n", "x" })
-  add(side .. "x", "", "red", "Merge")
-  add(side .. "b", "󰉢", "green", "Buffer 󰘶")
+  add(side .. "%", "", "blue",   "Match", { "n", "x" })
+  add(side .. "x", "", "red",    "Merge")
+  add(side .. "b", "󰉢", "green",  "Buffer 󰘶")
   add(side .. "a", "", "yellow", "Argument 󰘶")
   add(side .. "d", "", "orange", "Diagnostic 󰘶")
-  add(side .. "q", "󰙵", "blue", "Quickfix 󰘶")
-  add(side .. "t", "󰅴", "red", "Tag 󰘶")
-  add(side .. "n", "", "green", "Node", "x")
-  add(side .. "N", "", "green", "Sibling", "x")
+  add(side .. "q", "󰙵", "blue",   "Quickfix 󰘶")
+  add(side .. "t", "󰅴", "red",    "Tag 󰘶")
+  add(side .. "n", "", "green",  "Node", "x")
+  add(side .. "N", "", "green",  "Sibling", "x")
   for _, key in ipairs({ "B", "A", "D", "Q", "T", "l", "L", "<C-T>", "<C-Q>", "<C-L>", "<Space>" }) do
     hide(side .. key)
   end
 end
 
-add("co", "", "blue", "Ours", { "n", "x" })
-add("ct", "", "green", "Theirs", { "n", "x" })
-add("cb", "", "purple", "Both", { "n", "x" })
-add("c0", "󰈆", "red", "None", { "n", "x" })
+add("co",          "", "blue",   "Ours",   { "n", "x" })
+add("ct",          "", "green",  "Theirs", { "n", "x" })
+add("cb",          "", "purple", "Both",   { "n", "x" })
+add("c0",          "󰈆", "red",    "None",   { "n", "x" })
 
-add("<Leader>/", "", "blue", "Find")
-add("<Leader>e", "", "blue", "Files")
-add("<Leader>f", "󰉢", "yellow", "Format 󰘶")
-add("<Leader>r", "", "orange", "Rename Symbol")
-add("<Leader>b", "", "orange", "Toggle Breakpoint")
-add("<Leader>w", "", "orange", "Toggle Watcher")
-hide("<Leader>F", "<Leader><Leader>")
+add("<Leader>/",   "", "blue",   "Find")
+add("<Leader>e",   "", "blue",   "Files")
+add("<Leader>f",   "󰉢", "yellow", "Format 󰘶")
+add("<Leader>r",   "", "orange", "Rename Symbol")
+add("<Leader>b",   "", "orange", "Toggle Breakpoint")
+add("<Leader>w",   "", "orange", "Toggle Watcher")
+
+hide("<Leader>F",  "<Leader><Leader>")
 
 group("<Leader>d", "", "orange", "Diagnostics")
-add("<Leader>dd", "󰦨", "green", "Line")
-add("<Leader>da", "󰉢", "green", "Buffer")
-add("<Leader>dw", "", "green", "Workspace")
+add("<Leader>dd",  "󰦨", "green",  "Line")
+add("<Leader>da",  "󰉢", "green",  "Buffer")
+add("<Leader>dw",  "", "green",  "Workspace")
 
 group("<Leader>g", "󰊢", "yellow", "Status")
-add("<Leader>gd", "", "blue", "Diff 󰘶")
-add("<Leader>gf", "", "green", "Commits 󰘶")
-add("<Leader>gc", "", "yellow", "Compare")
-add("<Leader>gv", "󰊢", "yellow", "Status")
-add("<Leader>gs", "󱖫", "yellow", "Stash")
-add("<Leader>gb", "", "orange", "Blame")
-add("<Leader>gx", "", "red", "Merge")
-add("<Leader>gt", "󰅴", "red", "Tags")
+add("<Leader>gd",  "", "blue",   "Diff 󰘶")
+add("<Leader>gf",  "", "green",  "Commits 󰘶")
+add("<Leader>gc",  "", "yellow", "Compare")
+add("<Leader>gv",  "󰊢", "yellow", "Status")
+add("<Leader>gs",  "󱖫", "yellow", "Stash")
+add("<Leader>gb",  "", "orange", "Blame")
+add("<Leader>gx",  "", "red",    "Merge")
+add("<Leader>gt",  "󰅴", "red",    "Tags")
+
 hide("<Leader>gD", "<Leader>gF")
 
 group("<Leader>s", "", "yellow", "Search")
-add("<Leader>ss", "󰉢", "green", "Find 󰘶")
-add("<Leader>sf", "", "blue", "Files 󰘶")
-add("<Leader>sv", "", "orange", "Symbols 󰘶")
-add("<Leader>sb", "", "orange", "Breakpoints 󰘶")
+add("<Leader>ss",  "󰉢", "green",  "Find 󰘶")
+add("<Leader>sf",  "", "blue",   "Files 󰘶")
+add("<Leader>sv",  "", "orange", "Symbols 󰘶")
+add("<Leader>sb",  "", "orange", "Breakpoints 󰘶")
+
 hide("<Leader>sS", "<Leader>sF", "<Leader>sV", "<Leader>sB")
 
-group("<Leader>v", "", "green", "Debug")
-add("<Leader>vv", "", "green", "View")
-add("<Leader>vs", "", "yellow", "Scopes")
-add("<Leader>vt", "", "yellow", "Threads")
-add("<Leader>vb", "", "orange", "Breakpoints")
-add("<Leader>vw", "", "orange", "Watches")
+group("<Leader>v", "", "green",  "Debug")
+add("<Leader>vv",  "", "green",  "View")
+add("<Leader>vs",  "", "yellow", "Scopes")
+add("<Leader>vt",  "", "yellow", "Threads")
+add("<Leader>vb",  "", "orange", "Breakpoints")
+add("<Leader>vw",  "", "orange", "Watches")
 
-group("<Leader>c", "", "green", "CMake")
-add("<Leader>cc", "", "green", "Configure 󰘶")
-add("<Leader>cs", "󱌢", "yellow", "Select 󰘶")
-add("<Leader>cb", "󱌢", "yellow", "Build 󰘶")
-add("<Leader>cr", "", "orange", "Clean 󰘶")
-add("<Leader>ct", "", "blue", "Target")
-add("<Leader>cd", "", "red", "Debug")
-add("<Leader>cl", "", "red", "Start")
-add("<Leader>cx", "", "red", "LSP")
+group("<Leader>c", "", "green",  "CMake")
+add("<Leader>cc",  "", "green",  "Configure 󰘶")
+add("<Leader>cs",  "󱌢", "yellow", "Select 󰘶")
+add("<Leader>cb",  "󱌢", "yellow", "Build 󰘶")
+add("<Leader>cr",  "", "orange", "Clean 󰘶")
+add("<Leader>ct",  "", "blue",   "Target")
+add("<Leader>cd",  "", "red",    "Debug")
+add("<Leader>cl",  "", "red",    "Start")
+add("<Leader>cx",  "", "red",    "LSP")
+
 hide("<Leader>cC", "<Leader>cS", "<Leader>cB", "<Leader>cR")
 
-add("<Leader>t", "󰆍", "orange", "Output")
-add("<Leader>x", "", "red", "Stop")
-add("<Leader>q", "󰈆", "red", "Exit")
+add("<Leader>t",   "󰆍", "orange", "Output")
+add("<Leader>x",   "", "red",    "Stop")
+add("<Leader>q",   "󰈆", "red",    "Exit")
 
 wk.add(sheet)
 
--- Load which-key synchronously at startup (suppressing the popup its command
--- would open) and own the leader trigger: state.start() builds the tree from
--- the current mappings on demand, so the very first press works.
+-- Load which-key synchronously (suppressing its popup) and own the leader
+-- trigger, so the first press finds the mappings.
 local show = wk.show
 wk.show = function() end
 pcall(vim.cmd, "WhichKey n")

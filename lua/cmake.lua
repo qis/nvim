@@ -61,6 +61,7 @@ config.build_targets = function(self)
   end
   return result
 end
+-- cmake-tools wants a preset and a target before the first configure.
 if tools.get_build_preset() == nil then settings().build_preset = "None" end
 if tools.get_build_target() == nil then settings().build_target = { "all" } end
 
@@ -132,12 +133,14 @@ local function filter_database()
   if not file then return end
   file:write(#entries > 0 and vim.json.encode(entries) or "[]")
   file:close()
+  -- Rename, so clangd never reads a half-written database.
   uv.fs_rename(destination .. ".new", destination)
 end
 
 -- cmake-tools would copy the unfiltered database.
 tools.copy_compile_commands = filter_database
 
+-- clangd rereads the filtered database only on restart.
 local function sync_clangd()
   refresh()
   filter_database()
@@ -190,6 +193,7 @@ tools.select_configure_preset = function(callback)
   local before = settings().build_type
   select_configure_preset(function(result)
     if callback then callback(result) elseif result:is_ok() then generate() end
+    -- generate() resets the build type; put back the one the user chose.
     local types = configurations()
     local keep = types and vim.tbl_contains(types, before)
     if keep then settings().build_type = before end
@@ -198,6 +202,7 @@ tools.select_configure_preset = function(callback)
   end)
 end
 
+-- Every build writes a new database, which clangd must pick up.
 local build = tools.build
 tools.build = function(opts, done)
   build(opts or {}, function(...)
@@ -208,12 +213,12 @@ end
 
 function M.status()
   if not M.preset_label then return "" end
-  local parts = { "\u{e794} " .. M.preset_label }
-  if M.config then parts[#parts + 1] = "\u{f013} " .. M.config end
+  local parts = { " " .. M.preset_label }
+  if M.config then parts[#parts + 1] = " " .. M.config end
   local target = tools.get_build_target()
   if target and #target > 0 then parts[#parts + 1] = "󱌣 " .. table.concat(target, ", ") end
   local launch = tools.get_launch_target()
-  if launch then parts[#parts + 1] = "\u{eb91} " .. launch end
+  if launch then parts[#parts + 1] = " " .. launch end
   return table.concat(parts, " ")
 end
 
@@ -252,6 +257,8 @@ require("dbg")(tools)
 
 refresh()
 filter_database()
+
+-- clangd is enabled here, not by init.lua, so it can see the filtered database.
 lsp.arg("clangd", "--compile-commands-dir=" .. database)
 lsp.enable("clangd")
 

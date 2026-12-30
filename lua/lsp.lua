@@ -1,15 +1,22 @@
 -- Language servers, diagnostics and completion.
 local api, lsp = vim.api, vim.lsp
 local map = vim.keymap.set
+-- LSP logging is only noise at this level of use.
 lsp.log.set_level("off")
 
 vim.cmd.packadd("cmp-nvim-lsp")
+-- The completion plugin supplies the extra capabilities clangd/lua_ls can use.
 local capabilities = require("cmp_nvim_lsp").default_capabilities()
 
 local servers = {
   clangd = {
-    cmd = { ace .. "/bin/clangd", "--background-index", "--background-index-priority=background",
-      "--experimental-modules-support", "--header-insertion=never" },
+    cmd = {
+      ace .. "/bin/clangd",
+      "--background-index",
+      "--background-index-priority=background",
+      "--experimental-modules-support",
+      "--header-insertion=never",
+    },
     filetypes = { "c", "cpp" },
     root_markers = { ".git", "CMakeLists.txt", "compile_commands.json" },
   },
@@ -43,10 +50,31 @@ local function complete()
   local cmp = require("cmp")
   require("cmp_nvim_lsp").setup()
   local icons = {
-    Text = "󰉿", Method = "󰊕", Function = "󰊕", Constructor = "󰒓", Field = "󰜢", Variable = "󰀫", Class = "󰠱",
-    Interface = "󰿨", Module = "󰏗", Property = "󰜢", Unit = "󰑭", Value = "󰎠", Enum = "󰒻", Keyword = "󰌆",
-    Snippet = "󰩫", Color = "󰏘", File = "󰈔", Reference = "󰈇", Folder = "󰉋", EnumMember = "󰒻",
-    Constant = "󰏿", Struct = "󰠱", Event = "󰉁", Operator = "󰆕", TypeParameter = "󰉁",
+    Text = "󰉿",
+    Method = "󰊕",
+    Function = "󰊕",
+    Constructor = "󰒓",
+    Field = "󰜢",
+    Variable = "󰀫",
+    Class = "󰠱",
+    Interface = "󰿨",
+    Module = "󰏗",
+    Property = "󰜢",
+    Unit = "󰑭",
+    Value = "󰎠",
+    Enum = "󰒻",
+    Keyword = "󰌆",
+    Snippet = "󰩫",
+    Color = "󰏘",
+    File = "󰈔",
+    Reference = "󰈇",
+    Folder = "󰉋",
+    EnumMember = "󰒻",
+    Constant = "󰏿",
+    Struct = "󰠱",
+    Event = "󰉁",
+    Operator = "󰆕",
+    TypeParameter = "󰉁",
   }
   cmp.setup({
     formatting = {
@@ -57,18 +85,19 @@ local function complete()
       end,
     },
     mapping = {
-      ["<Up>"] = cmp.mapping.select_prev_item(),
+      ["<Up>"]   = cmp.mapping.select_prev_item(),
       ["<Down>"] = cmp.mapping.select_next_item(),
-      ["<CR>"] = cmp.mapping.confirm({ select = false }),
-      ["<Tab>"] = cmp.mapping.confirm({ select = true }),
-      ["<C-e>"] = cmp.mapping.abort(),
-      ["<Esc>"] = cmp.mapping.abort(),
+      ["<CR>"]   = cmp.mapping.confirm({ select = false }),
+      ["<Tab>"]  = cmp.mapping.confirm({ select = true }),
+      ["<C-e>"]  = cmp.mapping.abort(),
+      ["<Esc>"]  = cmp.mapping.abort(),
     },
     window = {
       completion = cmp.config.window.bordered({ border = "rounded" }),
       documentation = cmp.config.window.bordered({ border = "rounded" }),
     },
     sources = { { name = "nvim_lsp" } },
+    -- No completion popup while typing prose in a comment.
     enabled = function()
       return not require("cmp.config.context").in_treesitter_capture("comment")
     end,
@@ -83,6 +112,7 @@ local function format()
   lsp.buf.format({ async = true })
 end
 
+-- Keys exist only while a server is attached; completion loads with the first one.
 api.nvim_create_autocmd("LspAttach", {
   callback = function(args)
     vim.schedule(complete)
@@ -128,6 +158,7 @@ function M.restart(name)
   lsp.enable(name)
 end
 
+-- Call this before M.enable: the server config is copied once enabled.
 function M.arg(name, arg)
   table.insert(servers[name].cmd, arg)
 end

@@ -2,6 +2,7 @@
 local api, fn = vim.api, vim.fn
 local map = vim.keymap.set
 
+-- F1 would otherwise open help from any mode, including the terminal.
 map({ "n", "x", "s", "o", "i", "c", "t" }, "<F1>", "<Nop>")
 map("n", "U", "<C-r>")
 map("n", "<Insert>", '"*p')
@@ -29,6 +30,7 @@ map({ "n", "i", "x" }, "<Home>", function()
   api.nvim_win_set_cursor(0, { row, col <= indent and 0 or indent })
 end)
 
+-- Word-wise deletion, matching the terminal's C-Del/C-BS.
 local function delete(from, to)
   local row = api.nvim_win_get_cursor(0)[1]
   api.nvim_buf_set_text(0, row - 1, from, row - 1, to, {})
@@ -60,6 +62,7 @@ for key, direction in pairs({ ["<S-PageUp>"] = -1, ["<S-PageDown>"] = 1 }) do
   end)
 end
 
+-- Search keeps the typed case; the visual variants search the selection literally.
 map("n", "<Leader>/", "/\\C", { desc = "Find" })
 map("x", "<Leader>s", '"zy/\\V<C-r>z<CR>')
 map("x", "<Leader>S", '"zy/\\C\\V<C-r>z<CR>')
@@ -68,7 +71,11 @@ map("x", "<Leader>S", '"zy/\\C\\V<C-r>z<CR>')
 map({ "n", "t" }, "<F1>", "<Cmd>silent! colder<CR>")
 map({ "n", "t" }, "<F2>", "<Cmd>silent! cnewer<CR>")
 map({ "n", "t" }, "<F3>", function()
-  if fn.getqflist({ winid = 0 }).winid ~= 0 then vim.cmd.cclose() else vim.cmd("botright 10copen") end
+  if fn.getqflist({ winid = 0 }).winid ~= 0 then
+    vim.cmd.cclose()
+  else
+    vim.cmd("botright 10copen")
+  end
 end)
 map({ "n", "t" }, "<F4>", function() require("term").shell() end)
 
@@ -85,6 +92,7 @@ local function search(lhs, picker, desc)
     require("find")[picker]()
   end, { desc = desc })
 end
+
 search("<Leader>sf", "files", "Files")
 search("<Leader>sF", "all_files", "All files")
 search("<Leader>ss", "lines", "Find")

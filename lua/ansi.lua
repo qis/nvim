@@ -3,8 +3,22 @@ local api = vim.api
 local ns = api.nvim_create_namespace("ansi")
 
 local base = {
-  [0] = "#565f89", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5",
-  "#414868", "#ff7a93", "#b9f27c", "#ff9e64", "#7da6ff", "#bb9af7", "#0db9d7", "#c0caf5",
+  [0] = "#565f89",  -- black
+        "#f7768e",  -- red
+        "#9ece6a",  -- green
+        "#e0af68",  -- yellow
+        "#7aa2f7",  -- blue
+        "#bb9af7",  -- magenta
+        "#7dcfff",  -- cyan
+        "#c0caf5",  -- white
+        "#414868",  -- bright black
+        "#ff7a93",  -- bright red
+        "#b9f27c",  -- bright green
+        "#ff9e64",  -- bright yellow
+        "#7da6ff",  -- bright blue
+        "#bb9af7",  -- bright magenta
+        "#0db9d7",  -- bright cyan
+        "#c0caf5",  -- bright white
 }
 
 local function rgb(r, g, b)
@@ -80,6 +94,7 @@ local function parse(line)
   end
 end
 
+-- One entry per appended line, consumed by the on_lines callback in order.
 local queue = {}
 
 local function highlight(_, buf, _, first, _, last)
@@ -120,6 +135,7 @@ api.nvim_create_autocmd("BufWinEnter", { pattern = "dap-repl", callback = functi
 local repl = require("dap.repl")
 local append = repl.append
 
+-- Replace append to parse colours and keep the prompt visible while output arrives.
 repl.append = function(line, lnum, opts)
   local buffers = repl_buffers()
   for _, buf in ipairs(buffers) do

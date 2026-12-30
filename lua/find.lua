@@ -6,9 +6,9 @@ local fzf = require("fzf-lua")
 -- Picker and preview are two floats; join their borders into a single line.
 local joints = {
   right = { fzf = { [3] = "─", [4] = "", [5] = "─" }, prev = { [1] = "┬", [7] = "┴" } },
-  left = { fzf = { [1] = "─", [8] = "", [7] = "─" }, prev = { [3] = "┬", [5] = "┴" } },
-  down = { fzf = { [5] = "─", [6] = "", [7] = "─" }, prev = { [1] = "├", [3] = "┤" } },
-  up = { fzf = { [1] = "─", [2] = "", [3] = "─" }, prev = { [7] = "├", [5] = "┤" } },
+  left  = { fzf = { [1] = "─", [8] = "", [7] = "─" }, prev = { [3] = "┬", [5] = "┴" } },
+  down  = { fzf = { [5] = "─", [6] = "", [7] = "─" }, prev = { [1] = "├", [3] = "┤" } },
+  up    = { fzf = { [1] = "─", [2] = "", [3] = "─" }, prev = { [7] = "├", [5] = "┤" } },
 }
 
 local function border(_, win)
@@ -40,8 +40,13 @@ end)
 fzf.setup({
   "fzf-native",
   fzf_colors = {
-    ["bg"] = "-1", ["bg+"] = "#3b4261", ["fg+"] = "#c0caf5", ["gutter"] = "-1", ["preview-bg"] = "-1",
-    ["hl"] = "#7aa2f7", ["hl+"] = "#7aa2f7",
+    ["bg"]         = "-1",
+    ["bg+"]        = "#3b4261",
+    ["fg+"]        = "#c0caf5",
+    ["gutter"]     = "-1",
+    ["preview-bg"] = "-1",
+    ["hl"]         = "#7aa2f7",
+    ["hl+"]        = "#7aa2f7",
   },
   winopts = {
     border = border,
@@ -49,14 +54,26 @@ fzf.setup({
     width = 0.9,
     height = 0.9,
     backdrop = 100,
-    preview = { border = border, default = "builtin", horizontal = "right:75%", layout = "vertical", vertical = "down:40%" },
+    preview = {
+      border = border,
+      default = "builtin",
+      horizontal = "right:75%",
+      layout = "vertical",
+      vertical = "down:40%",
+    },
   },
-  hls = { normal = "NormalFloat", border = "FloatBorder", preview_normal = "NormalFloat", preview_border = "FloatBorder" },
+  hls = {
+    normal = "NormalFloat",
+    border = "FloatBorder",
+    preview_normal = "NormalFloat",
+    preview_border = "FloatBorder",
+  },
   files = { previewer = "builtin" },
   grep = { previewer = "builtin" },
   git = { files = { previewer = "builtin" } },
 })
 
+-- Files preview beside the list; diffs and history below it.
 local right = { winopts = { preview = { layout = "horizontal" } } }
 local down = { winopts = { preview = { layout = "vertical", vertical = "down:70%" } } }
 
@@ -97,10 +114,12 @@ M.diff_staged = with("git_diff", right, {
   cmd = "git --no-pager diff --color=always --name-only --cached",
   preview = "git diff --color=always --cached {file}",
 })
+
 M.conflicts = with("git_diff", down, {
   cmd = "git --no-pager diff --color=always --name-only --diff-filter=U",
   prompt = "Merge ❯ ",
 })
+
 M.buffer_commits = with("git_bcommits", down)
 M.commits = with("git_commits", down)
 M.status = with("git_status", right)
@@ -120,6 +139,7 @@ function M.compare()
   })
 end
 
+-- blame.nvim is only wanted for this command, so it is loaded on first use.
 local blame
 function M.blame()
   if not blame then

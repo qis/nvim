@@ -5,22 +5,28 @@ vim.cmd([[
   syntax keyword CommentNote contained NOTE
   syntax keyword CommentWarning contained HACK WARN WARNING
   syntax keyword CommentError contained BUG XXX FIXME
+
   " A region, so text after the closing backtick stays a comment.
   " An unclosed one runs to the end of the line or comment.
   syntax region CommentCode matchgroup=CommentCodeDelimiter start="`" end="`" end="\ze\*\/" end="$" contained oneline
+
   " Everything past 80 columns, counted from the `///` marker.
   " \%>80v rejects most positions before the costlier lookbehind runs.
   syntax match CommentOverflow contained containedin=CommentCode "\%>80v\%(\/\/\/.\{77}\)\@320<=.\+"
-  " Markdown inline markup clangd understands.
+
+  " Markdown inline markup clangd understands. Longer spans are defined later,
+  " so they win over the single-character ones at the same start position.
   syntax match CommentItalic contained "_[^_]*_"
   syntax match CommentItalic contained "\*[^*]*\*"
-  syntax match CommentStrike contained "\~[^~]*\~"
+
+  " An unescaped ~ means the previous substitute string in a Vim regex.
   syntax match CommentStrike contained "\~\~[^~]*\~\~"
   syntax match CommentStrong contained "\*\*[^*]*\*\*"
   syntax match CommentStrongItalic contained "\*\*\*[^*]*\*\*\*"
   syntax cluster cCommentGroup add=CommentTodo,CommentNote,CommentWarning,CommentError,CommentCode,CommentOverflow,CommentItalic,CommentStrike,CommentStrong,CommentStrongItalic
 ]])
 
+-- Explicit foregrounds: Normal is transparent, and bold alone only brightens.
 for name, value in pairs({
   CommentOverflow = { link = "DiagnosticError" },
   CommentError = { link = "DiagnosticError" },

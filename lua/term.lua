@@ -14,6 +14,7 @@ function M.float(buf)
     border = "rounded",
     style = "minimal",
   })
+  -- A float must keep its own buffer; otherwise :edit and pickers would replace it.
   vim.wo[win].winfixbuf = true
   return win
 end

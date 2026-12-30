@@ -2,6 +2,7 @@
 local api, fn = vim.api, vim.fn
 local M = {}
 
+-- These buffers are tools, not the documents the tabline and quitting work on.
 local tool_buftypes = { quickfix = true, help = true, nofile = true, prompt = true }
 
 local function is_float(win)
@@ -31,12 +32,13 @@ local function editor_buf()
   return win and api.nvim_win_get_buf(win)
 end
 
--- Buffers shown as tabs, in tab order.
+-- Buffers shown as tabs, in tab order. The order is ours, not the buffer number order.
 local order = {}
 
 function M.buffers()
   local shown, live = editor_buf(), {}
   for _, buf in ipairs(api.nvim_list_bufs()) do
+    -- Unlisted scratch buffers and untouched unnamed ones would only clutter the tabs.
     if vim.bo[buf].buflisted and vim.bo[buf].buftype == ""
       and (buf == shown or vim.bo[buf].modified or api.nvim_buf_get_name(buf) ~= "") then
       live[buf] = true
@@ -185,6 +187,7 @@ api.nvim_create_autocmd("CmdlineLeave", {
     elseif not sole_editor() then
       return
     end
+    -- Aborting discards the typed command, so its error message never appears.
     vim.cmd("let v:event.abort = v:true")
     vim.schedule(function()
       if spec.save and not write(spec.save, cmd.args, cmd.bang) then return end
@@ -239,6 +242,7 @@ api.nvim_create_autocmd("WinClosed", {
 })
 
 -- Keys
+-- Esc peels one layer: floats, quickfix, then the debugger.
 vim.keymap.set("n", "<Esc>", function()
   close_floats()
   vim.cmd.cclose()
