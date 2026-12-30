@@ -313,9 +313,8 @@ return function(tools)
     end)
   end
 
-  -- Projects may replace the adapter setup; res/nvim.lua expects the global.
+  -- Projects may replace the adapter setup via res/nvim.lua.
   -- Without an override, use ACE's lldb-dap.
-  _G.cmake = tools
   local overrides = uv.cwd() .. "/res/nvim.lua"
   if uv.fs_stat(overrides) then
     dofile(overrides)

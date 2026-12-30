@@ -26,8 +26,8 @@ commands and `ace` in Lua, never a literal path.
 - On demand: `find.lua` (fzf-lua), `tree.lua` (neo-tree), `term.lua` (shell and
   output floats), `lsp.lua`, `sync.lua`.
 - CMake projects: `cmake.lua`, `dbg.lua` (nvim-dap and dap-view), `ansi.lua`
-  (ANSI colours in the REPL), `run.lua` (program output float). `dbg.lua` exposes
-  `_G.cmake` for the project's `res/nvim.lua`.
+  (ANSI colours in the REPL), `run.lua` (program output float). `dbg.lua` loads
+  the project's `res/nvim.lua` to override the adapter setup.
 - C and C++ never use treesitter: they get Vim's regex syntax, plus clangd for
   C++. Treesitter covers lua, markdown, markdown_inline, cmake, make, glsl,
   json/json5, sh/bash and markdown fenced-code injections.
@@ -36,7 +36,7 @@ commands and `ace` in Lua, never a literal path.
   80-column `///` overflow. `after/syntax/gitcommit.lua`: commit message rules.
 - `after/queries/`: treesitter additions for GitHub-style Markdown comments and
   the inline-code backticks.
-- `ace` and `TabClick` are the custom globals (`_G.cmake` is set by `dbg.lua`).
+- `ace` and `TabClick` are the custom globals.
 - `readme.md` is the user-facing keymap reference: change it in the same edit as a keymap.
 - `.gitignore` ignores `/*` and whitelists tracked files, so a new root file needs `!/<name>` there.
 
