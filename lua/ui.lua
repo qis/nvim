@@ -20,6 +20,15 @@ require("tokyonight").setup({
         attrs.bg = "NONE"
       end
     end
+    -- Italic only for markdown emphasis; everything else is upright.
+    for name, attrs in pairs(hl) do
+      if type(attrs) == "table" and name ~= "@markup.emphasis" and name ~= "@markup.italic" then
+        attrs.italic = nil
+      end
+    end
+    hl["@markup.strong"] = { fg = "#f0faf5", bold = true }
+    hl["@markup.italic"] = { fg = "#f0faf5", italic = true }
+    hl["@markup.emphasis"] = { fg = "#f0faf5", italic = true }
     hl.TabLine = { fg = "#545c7e" }
     hl.TabLineSel = { fg = "#c0caf5", bold = true }
     hl.FloatBorder = { fg = "#7aa2f7" }
