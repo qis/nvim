@@ -3,11 +3,14 @@ Requirements:
 
 ```sh
 # Debian/Ubuntu
-sudo apt install neovim fzf ripgrep tree-sitter-cli jq
+sudo apt install neovim git curl gcc fzf ripgrep tree-sitter-cli jq
 
 # FreeBSD
-doas pkg install neovim fzf ripgrep tree-sitter-cli jq
+doas pkg install neovim git curl fzf ripgrep tree-sitter-cli jq
 ```
+
+Add `alias vim=nvim` to the shell profile. Missing plugins and parsers are installed
+on first start; `:Sync` repeats that, `:Sync!` also updates.
 
 ## Edit
 Select block with `C-V` and press `:` to:
@@ -15,50 +18,58 @@ Select block with `C-V` and press `:` to:
 * sort lines with `sort` (or `sort n` for natural sort, or `sort!` to reverse)
 
 ## Leader
-The `<Leader>` key `\` opens a cheat sheet popup.
+The `<Leader>` key `\` opens a cheat sheet popup. It lists only what is available:
+git entries inside a repository, LSP entries with a language server, CMake entries
+in a directory with `CMakeLists.txt`.
 
 ## General
-| Mode | Key         | Action
-|------|-------------|-----------------------------
-| n    | `u`/`U`     | Undo/Redo
-| ni   | `S-󰄿`/`S-󰄼` | Scroll half-page
-| niv  | `S-󰅃`/`S-󰅀` | Move line up/down
-| nivt | `C-󰅃`/`C-󰅀` | Scroll one line up/down
-| ni   | `A-󰅁`/`A-󰅂` | Previous/next buffer tab
-| ni   | `A-󰅃`/`A-󰅀` | Move buffer tab left/right
-| ni   | `C-l`       | Clear search highlights
-| n    | `Esc`       | Close popup
-| i    | `Ins`       | Paste
+| Mode | Key            | Action
+|------|----------------|-----------------------------
+| n    | `u / U       ` | Undo/Redo
+| ni   | `S-PgUp/Down ` | Scroll half-page
+| niv  | `S-Up/Down   ` | Move line up/down
+| nivt | `C-Up/Down   ` | Scroll one line up/down
+| ni   | `A-Left/Right` | Previous/next buffer tab
+| ni   | `A-Up/Down   ` | Move buffer tab left/right
+| ni   | `C-l         ` | Clear search highlights
+| n    | `Esc         ` | Close popups, quickfix and debug view
+| n    | `Ins         ` | Paste (also in insert mode)
+| n    | `\e          ` | File tree
+| n    | `\sf         ` | Find files (git files in a repository)
+
+## Closing
+The editor window stays open until nvim exits. `:q`, `:wq`, `:x`, `:close`, `:bd`,
+`ZZ`, `ZQ`, `C-w q`, `C-w c` and `\q` close the current tab; closing the last tab
+exits. In tool windows, popups and extra splits they close that window.
 
 ## Navigation
-| Mode | Key         | Action
-|------|-------------|-----------------------------
-| n    | `]d` / `[d` | Next/previous diagnostic
-| n    | `]c` / `[c` | Next/previous git change
-| n    | `]f` / `[f` | Next/previous file
-| n    | `]b` / `[b` | Next/previous buffer
-| n    | `]]` / `[[` | Next/previous section
-| n    | `]q` / `[q` | Next/previous quickfix entry
-| n    | `]t` / `[t` | Next/previous tag
+| Mode | Key            | Action
+|------|----------------|-----------------------------
+| n    | `  ]d / [d   ` | Next/previous diagnostic
+| n    | `  ]x / [x   ` | Next/previous merge conflict
+| n    | `  ]b / [b   ` | Next/previous buffer
+| n    | `  ]] / [[   ` | Next/previous section
+| n    | `  ]q / [q   ` | Next/previous quickfix entry
+| n    | `  ]t / [t   ` | Next/previous tag
 
 ## Build & Debug
-| Mode | Key         | Action
-|------|-------------|-----------------------------
-| nt   | `  F1 `     | Previous quickfix entry
-| nt   | `  F2 `     | Next quickfix entry
-| nt   | `  F3 `     | Toggle quickfix window
-| nt   | `  F4 `     | Toggle terminal window
-| n    | `  F5 `     | Debug / Continue
-| n    | `S-F5 `     | Stop debugging
-| n    | `  F6 `     | Launch without debugging
-| n    | `  F7 `     | Build current target
-| n    | `S-F7 `     | Build all
-| n    | `  F8 `     | Run to cursor
-| n    | `  F9 `     | Step out
-| n    | `  F10`     | Step over
-| n    | `  F11`     | Step into
-| n    | `  F12`     | Go to definition
-| n    | `S-F12`     | Find all references
+| Mode | Key            | Action
+|------|----------------|-----------------------------
+| nt   | `  F1        ` | Previous quickfix entry
+| nt   | `  F2        ` | Next quickfix entry
+| nt   | `  F3        ` | Toggle quickfix window
+| nt   | `  F4        ` | Toggle terminal window
+| n    | `  F5        ` | Debug / Continue
+| n    | `S-F5        ` | Stop debugging
+| n    | `  F6        ` | Launch without debugging
+| n    | `  F7        ` | Build current target
+| n    | `S-F7        ` | Build all
+| n    | `  F8        ` | Run to cursor
+| n    | `  F9        ` | Step out
+| n    | `  F10       ` | Step over
+| n    | `  F11       ` | Step into
+| n    | `  F12       ` | Go to definition
+| n    | `S-F12       ` | Find all references
 
 ## Ace
 This project supports the [ace](https://hub.mos.ru/qis/ace) toolchain.

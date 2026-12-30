@@ -14,28 +14,18 @@ commands and `ace` in Lua, never a literal path.
   behavior himself; build a reproduction only after he reports a failure.
 
 ## Structure
-- `init.lua`: ACE setup, `vim.opt` defaults, keymaps, the which-key cheat sheet,
-  and dispatch to the plugin modules. Editor options belong here.
-- `lua/plugins/` is required as `plugins.*`: `core.lua` (plugin bootstrap,
-  colorscheme, bufferline, heirline, treesitter), `files.lua` (neo-tree),
-  `search.lua` (fzf-lua), `signs.lua` (gitsigns), `cmake.lua` (cmake-tools and
-  nvim-dap for CMake projects, plus the toggleterm popup that hosts program
-  output; also sets `_G.cmake`).
-- `lua/plugins/code/`: `init.lua` (diagnostics, LSP keymaps, cmp), `lua.lua`
-  (lua-language-server), `cpp.lua` (clangd for C and C++ modules).
-- Modules load lazily: `code.*` on the first `lua`/`c`/`cpp` buffer, `cmake` on
-  `VimEnter` when the cwd has `CMakeLists.txt`, `files` and `search` on use. A
-  module must not assume another has run; `ace` is the only global shared by all
-  of them.
-- `files.lua` and `search.lua` return a table `M` of functions; the other modules
-  return nothing and act while being required.
-- Root dotfiles: `.luarc.json` (LuaJIT runtime, `$VIMRUNTIME` library, so `vim`
-  and `luv` resolve), `.editorconfig`, `.gitattributes`, `.crushrc`, `crush.md`,
-  `readme.md`.
-- `readme.md` is the user-facing keymap reference: change it in the same edit as
-  a keymap.
-- `.gitignore` ignores `/*` and whitelists every tracked file, so a new root file
-  stays untracked until it gets `!/<name>` there. Ask the user before adding one.
+- `init.lua`: options and lazy loaders. Only what the first screen needs runs at startup.
+- `lua/editor.lua`: the editor window, tabline, buffer cycling, all closing and quitting.
+- `lua/ui.lua` (colors, statusline), `lua/edit.lua` (keys that are always available), `lua/git.lua`
+  (branch, git keys, signs, conflicts).
+- `lua/keys.lua`: the hand-written cheat sheet. Entries use `real = true`, so a feature maps its keys
+  only when it is available and the sheet follows.
+- On demand: `find.lua` (fzf-lua), `tree.lua` (neo-tree), `term.lua`, `lsp.lua`, `marks.lua`, `sync.lua`.
+- CMake projects: `cmake.lua`, `dbg.lua`, `ansi.lua`, `run.lua`.
+- `after/queries/`: highlight additions for Markdown.
+- `ace` is the only custom global; `TabClick` exists for tabline mouse clicks.
+- `readme.md` is the user-facing keymap reference: change it in the same edit as a keymap.
+- `.gitignore` ignores `/*` and whitelists tracked files, so a new root file needs `!/<name>` there.
 
 ## Tools
 - Prefer `rg` over `grep` and `find`: `rg -l <symbol>` lists files, `rg -n` searches.
@@ -53,8 +43,8 @@ commands and `ace` in Lua, never a literal path.
 - The whole configuration is exercised by `nvim --headless -u init.lua +q`, which
   must exit 0 with no output. A traceback or an `E5108`/`E5113` is a failure:
   quote the message verbatim, inside the report shape below.
-- That command is not read-only: `core.lua` clones missing plugins with `git`,
-  `lua.lua` may download lua-language-server, and treesitter installs parsers.
+- That command is not read-only: a fresh machine runs `lua/sync.lua`, which
+  clones plugins, installs parsers and downloads lua-language-server.
   This is expected on the user's machine, not a defect to fix.
 - Use the narrowest check covering the change: `luac -p` for a function, the
   headless load once a module, autocmd, or keymap is wired in.
@@ -68,7 +58,7 @@ commands and `ace` in Lua, never a literal path.
 ## Writes & Version Control
 - Prefer read-only commands.
 - Writes to `.git/` are not allowed.
-- Edit only `init.lua`, `lua/`, and the whitelisted root files `.crushrc`,
+- Edit only `init.lua`, `lua/`, `after/`, and the whitelisted root files `.crushrc`,
   `crush.md`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.luarc.json`.
 - Never write plugin or LSP caches (`stdpath("data")`, `~/.local/share/nvim`).
 - In the shell: no `sudo`, no package managers, no writes outside the repo.
@@ -85,7 +75,7 @@ commands and `ace` in Lua, never a literal path.
 - Never reformat files you did not touch.
 
 ## Diagnostics & Crush
-- `.crushrc` registers only `lua_ls`, the server `lua/plugins/code/lua.lua` starts
+- `.crushrc` registers only `lua_ls`, the server `lua/lsp.lua` starts
   for this Lua repository; clangd belongs to the C++ projects the editor supports
   and is not registered here. `lsp_diagnostics` reports per file; that is the
   first choice, it has the buffer and the settings nvim would use.
