@@ -5,6 +5,7 @@ local map = vim.keymap.set
 -- F1 would otherwise open help from any mode, including the terminal.
 map({ "n", "x", "s", "o", "i", "c", "t" }, "<F1>", "<Nop>")
 map("n", "U", "<C-r>")
+map("n", "y", "yl", { desc = "Yank character" })
 map("n", "<Insert>", '"*p')
 map("i", "<Insert>", function() api.nvim_paste(fn.getreg("*"), false, -1) end)
 map("i", "<A-d>", "<C-o>dw")

@@ -34,8 +34,9 @@ in a directory with `CMakeLists.txt`.
 | ni   | `C-l         ` | Clear search highlights
 | n    | `Esc         ` | Close popups, quickfix and debug view
 | n    | `Ins         ` | Paste (also in insert mode)
+| n    | `Tab         ` | Next window
+| n    | `\sf         ` | Find files
 | n    | `\e          ` | File tree
-| n    | `\sf         ` | Find files (git files in a repository)
 
 ## Closing
 The editor window stays open until nvim exits. `:q`, `:wq`, `:x`, `:close`, `:bd`,

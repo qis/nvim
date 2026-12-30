@@ -242,6 +242,9 @@ api.nvim_create_autocmd("WinClosed", {
 })
 
 -- Keys
+-- Tab cycles through windows.
+vim.keymap.set("n", "<Tab>", "<C-w>w", { desc = "Next window" })
+
 -- Esc peels one layer: floats, quickfix, then the debugger.
 vim.keymap.set("n", "<Esc>", function()
   close_floats()

@@ -105,6 +105,8 @@ local function complete()
 end
 
 local function hover()
+  local dap = package.loaded["dap"]
+  if dap and dap.session() then return require("dap-view").hover() end
   lsp.buf.hover({ border = "rounded", max_width = 80 })
 end
 

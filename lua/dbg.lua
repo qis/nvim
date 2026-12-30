@@ -22,10 +22,51 @@ return function(tools)
       base_sections = { repl = { label = "View", keymap = "V" } },
     },
     windows = { size = 0.28, position = "below" },
+    hover = { border = "rounded" },
     -- Only our keys and the session start open the debug window.
     follow_tab = false,
     auto_toggle = false,
   })
+  local hover = require("dap-view.hover")
+  local hover_win_options = hover.set_win_options
+  hover.set_win_options = function(winnr)
+    hover_win_options(winnr)
+    vim.wo[winnr].wrap = false
+  end
+  -- Collapse a fresh hover when its only child is "(anonymous)".
+  local hover_view = require("dap-view.hover.view")
+  local show_hover = hover_view.show
+  hover_view.show = function(bufnr)
+    local fresh = not (state.hover_winnr and api.nvim_win_is_valid(state.hover_winnr))
+    local result = show_hover(bufnr)
+    local hovered = state.hovered_expression
+    if fresh and hovered and hovered.expanded and hovered.response and hovered.response.variablesReference > 0 then
+      local real = false
+      for path, name in pairs(state.hover_path_to_name) do
+        if vim.startswith(path, state.hover .. ".") and name ~= "(anonymous)" then
+          real = true
+          break
+        end
+      end
+      if not real then
+        hovered.expanded = false
+        result = show_hover(bufnr)
+      end
+    end
+    return result
+  end
+  -- Watches fetch children for the icon, then start collapsed; Enter expands them.
+  local watches = require("dap-view.watches.eval")
+  local evaluate_watch = watches.evaluate_expression
+  watches.evaluate_expression = function(expression, default_expanded, id)
+    local previous = state.watched_expressions[expression]
+    local first = not previous or previous.pending
+    evaluate_watch(expression, default_expanded, id)
+    if first then
+      local entry = state.watched_expressions[expression]
+      if entry then entry.expanded = false end
+    end
+  end
   -- Fake tabs: keep the tab foregrounds, never a background block.
   for name, source in pairs({ Tab = "TabLine", TabSelected = "TabLineSel", TabFill = "TabLineFill" }) do
     local hl = api.nvim_get_hl(0, { name = source, link = false })
@@ -61,7 +102,7 @@ return function(tools)
         state.watched_expressions[expr] = nil
         require("dap-view.views").switch_to_view("watches")
       else
-        view.add_expr(expr)
+        view.add_expr(expr, true)
       end
     end)
   end, "Toggle Watcher")
