@@ -98,6 +98,20 @@ doas pkg install node npm
 npm config set prefix '~/.local/npm'
 mkdir -p ~/.local/npm/bin
 npm install -g npm@latest
+
+# LSP Defaults
+mkdir -p ~/.config/clangd
+tee ~/.config/clangd/config.yaml >/dev/null <<'EOF'
+If:
+  PathMatch: .*\.c$
+CompileFlags:
+  Add: [-std=c23, -fdefer-ts]
+---
+If:
+  PathExclude: .*\.c$
+CompileFlags:
+  Add: [-std=c++26]
+EOF
 ```
 
 ## Crush
@@ -140,12 +154,12 @@ npm ls -g --depth=0 | rg crush          # verify the version changed
     }
   },
   "models": {
-    "large": {
-      "model": "deepseek-v4.1-flash-1017",
-      "provider": "aitunnel"
-    },
     "small": {
       "model": "deepseek-v4-flash-0731",
+      "provider": "aitunnel"
+    },
+    "large": {
+      "model": "deepseek-v4.1-flash-1214",
       "provider": "aitunnel"
     }
   },
@@ -155,29 +169,29 @@ npm ls -g --depth=0 | rg crush          # verify the version changed
       "base_url": "https://api.aitunnel.ru/v1",
       "models": [
         {
-          "context_window": 1048576,
-          "default_max_tokens": 8192,
           "id": "deepseek-v4-flash-0731",
           "name": "DeepSeek V4 Flash 0731",
+          "default_max_tokens": 8192,
+          "context_window": 1048576,
           "reasoning": {
             "thinking": "never"
           }
         },
         {
-          "context_window": 1048576,
+          "id": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (Medium)",
           "default_max_tokens": 32768,
-          "id": "deepseek-v4.1-flash-1017",
-          "name": "DeepSeek V4.1 Flash 1017",
+          "context_window": 1048576,
           "reasoning": {
             "thinking": "toggleable"
           },
           "reasoning_effort": "medium"
         },
         {
-          "context_window": 1048576,
+          "id": "deepseek-v4.1-flash-1214",
+          "name": "DeepSeek V4.1 Flash 1214 (High)",
           "default_max_tokens": 32768,
-          "id": "deepseek-v4-pro",
-          "name": "DeepSeek V4 Pro",
+          "context_window": 1048576,
           "reasoning": {
             "thinking": "toggleable"
           },
