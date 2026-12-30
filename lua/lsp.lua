@@ -1,10 +1,10 @@
 -- Language servers, diagnostics and completion.
 local api, lsp = vim.api, vim.lsp
 local map = vim.keymap.set
--- LSP logging is only noise at this level of use.
 lsp.log.set_level("off")
 
 vim.cmd.packadd("cmp-nvim-lsp")
+
 -- The completion plugin supplies the extra capabilities clangd/lua_ls can use.
 local capabilities = require("cmp_nvim_lsp").default_capabilities()
 
@@ -12,6 +12,7 @@ local servers = {
   clangd = {
     cmd = {
       ace .. "/bin/clangd",
+      "--log=error",
       "--background-index",
       "--background-index-priority=background",
       "--experimental-modules-support",
