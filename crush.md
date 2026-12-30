@@ -14,16 +14,29 @@ commands and `ace` in Lua, never a literal path.
   behavior himself; build a reproduction only after he reports a failure.
 
 ## Structure
-- `init.lua`: options and lazy loaders. Only what the first screen needs runs at startup.
-- `lua/editor.lua`: the editor window, tabline, buffer cycling, all closing and quitting.
-- `lua/ui.lua` (colors, statusline), `lua/edit.lua` (keys that are always available), `lua/git.lua`
-  (branch, git keys, signs, conflicts).
-- `lua/keys.lua`: the hand-written cheat sheet. Entries use `real = true`, so a feature maps its keys
-  only when it is available and the sheet follows.
-- On demand: `find.lua` (fzf-lua), `tree.lua` (neo-tree), `term.lua`, `lsp.lua`, `marks.lua`, `sync.lua`.
-- CMake projects: `cmake.lua`, `dbg.lua`, `ansi.lua`, `run.lua`.
-- `after/queries/`: highlight additions for Markdown.
-- `ace` is the only custom global; `TabClick` exists for tabline mouse clicks.
+- `init.lua`: options, plugin bootstrap through `sync`, and the lazy loaders. Only
+  what the first screen needs runs at startup.
+- `lua/editor.lua`: the editor window, tabline, buffer cycling, all closing and
+  quitting (`:q`, `:wq`, `ZZ`, `\q`).
+- `lua/ui.lua` (colors, hand-written statusline), `lua/edit.lua` (keys that are
+  always available), `lua/git.lua` (branch, git keys, gitsigns, conflicts).
+- `lua/keys.lua`: the hand-written cheat sheet. It loads which-key synchronously
+  and owns the `<Leader>` trigger; entries use `real = true`, so a feature maps
+  its keys only when it is available and the sheet follows.
+- On demand: `find.lua` (fzf-lua), `tree.lua` (neo-tree), `term.lua` (shell and
+  output floats), `lsp.lua`, `sync.lua`.
+- CMake projects: `cmake.lua`, `dbg.lua` (nvim-dap and dap-view), `ansi.lua`
+  (ANSI colours in the REPL), `run.lua` (program output float). `dbg.lua` exposes
+  `_G.cmake` for the project's `res/nvim.lua`.
+- C and C++ never use treesitter: they get Vim's regex syntax, plus clangd for
+  C++. Treesitter covers lua, markdown, markdown_inline, cmake, make, glsl,
+  json/json5, sh/bash and markdown fenced-code injections.
+- `after/syntax/{c,cpp}.lua`: TODO-style comment tags, inline `code`, Markdown
+  inline markup (`*italic*`, `**bold**`, `***bold italic***`, `~strike~`) and the
+  80-column `///` overflow. `after/syntax/gitcommit.lua`: commit message rules.
+- `after/queries/`: treesitter additions for GitHub-style Markdown comments and
+  the inline-code backticks.
+- `ace` and `TabClick` are the custom globals (`_G.cmake` is set by `dbg.lua`).
 - `readme.md` is the user-facing keymap reference: change it in the same edit as a keymap.
 - `.gitignore` ignores `/*` and whitelists tracked files, so a new root file needs `!/<name>` there.
 
@@ -67,7 +80,8 @@ commands and `ace` in Lua, never a literal path.
 - Leave the tree uncommitted.
 
 ## Format
-- No formatter is configured; `<Leader>fa` formats only when the attached LSP can.
+- No formatter is configured; `<Leader>f` (line or selection) and `<Leader>F`
+  (buffer) format only when the attached LSP can.
   Match the surrounding file and `.editorconfig`: 2 spaces, no tabs, 120 columns,
   LF, no trailing whitespace, one final newline.
 - Lua style: double-quoted strings, `-- Section` as a module's first line,
