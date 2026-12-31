@@ -4,6 +4,7 @@ for _, plugin in ipairs({ "plenary.nvim", "nvim-dap", "nvim-dap-view", "overseer
 end
 
 local uv = vim.uv
+local ace = require("ace")
 local lsp = require("lsp")
 local tools = require("cmake-tools")
 local presets = require("cmake-tools.presets")
@@ -15,8 +16,8 @@ local Types = require("cmake-tools.types")
 local M = {} -- M.preset, M.preset_label, M.config
 
 tools.setup({
-  cmake_command = ace .. "/bin/cmake",
-  ctest_command = ace .. "/bin/ctest",
+  cmake_command = ace.path() .. "/bin/cmake",
+  ctest_command = ace.path() .. "/bin/ctest",
   cmake_use_preset = true,
   cmake_compile_commands_options = { action = "copy", target = "build" },
   cmake_executor = {
@@ -253,7 +254,7 @@ for lhs, map in pairs({
   vim.keymap.set("n", lhs, map[1], { desc = map[2] })
 end
 
-require("ace").wrap_run(tools)
+ace.wrap_run(tools)
 require("dbg")(tools)
 
 refresh()

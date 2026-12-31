@@ -1,9 +1,6 @@
 -- NVim Config
 vim.loader.enable()
 
-_G.ace = vim.env.ACE or "/opt/ace"
-vim.env.PATH = ace .. "/bin:" .. vim.env.PATH
-
 -- Options
 vim.opt.autochdir = false
 vim.opt.autoread = true

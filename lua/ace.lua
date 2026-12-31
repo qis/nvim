@@ -1,5 +1,10 @@
 -- ACE tooling: shared lldb-dap adapter setup and cmake runner hooks.
+local path = vim.env.ACE or "/opt/ace"
 local M = {}
+
+function M.path()
+  return path
+end
 
 M.command_keys = {
   "initCommands",
@@ -76,7 +81,7 @@ function M.setup_adapter()
   end
   dap.adapters.lldb = {
     type = "executable",
-    command = ace .. "/bin/lldb-dap",
+    command = path .. "/bin/lldb-dap",
     enrich_config = function(config, on_config)
       for _, hook in ipairs(enrich_hooks) do hook(config) end
       for _, key in ipairs(M.command_keys) do

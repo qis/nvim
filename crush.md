@@ -1,9 +1,9 @@
 # NeoVim
 NeoVim configuration in Lua, checked out at `~/.config/nvim` and loaded by nvim
 itself. Binaries come from the ACE install hard-coded at `${ACE:-/opt/ace}`:
-`.crushrc` puts `$ACE/bin` first on `PATH` for Crush, `init.lua:2` does the same
-inside the editor and exposes it as `_G.ace`. Write `${ACE:-/opt/ace}` in shell
-commands and `ace` in Lua, never a literal path.
+`.crushrc` puts `$ACE/bin` first on `PATH` for Crush, and `require("ace").path()`
+returns it for editor plugins. Write `${ACE:-/opt/ace}` in shell commands and
+`require("ace").path() .. "/bin/"` in Lua, never a literal path.
 
 ## Interaction
 - A prompt that starts with `Q:` is a question: answer it, do not write code or
@@ -37,7 +37,7 @@ commands and `ace` in Lua, never a literal path.
   80-column `///` overflow. `after/syntax/gitcommit.lua`: commit message rules.
 - `after/queries/`: treesitter additions for GitHub-style Markdown comments,
   the inline-code backticks and CMake comment tags (via `lua/tags.lua`).
-- `ace` and `TabClick` are the custom globals.
+- `TabClick` is the custom global.
 - `readme.md` is the user-facing keymap reference: change it in the same edit as a keymap.
 - `.gitignore` ignores `/*` and whitelists tracked files, so a new root file needs `!/<name>` there.
 

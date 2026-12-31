@@ -11,7 +11,6 @@ local capabilities = require("cmp_nvim_lsp").default_capabilities()
 local servers = {
   clangd = {
     cmd = {
-      ace .. "/bin/clangd",
       "--log=error",
       "--background-index",
       "--background-index-priority=background",
@@ -147,6 +146,9 @@ local M = {}
 
 function M.enable(name)
   local config = vim.tbl_extend("keep", { capabilities = capabilities }, servers[name])
+  if name == "clangd" then
+    config.cmd = vim.list_extend({ require("ace").path() .. "/bin/clangd" }, config.cmd)
+  end
   if vim.fn.executable(config.cmd[1]) == 0 then
     return vim.notify(name .. ": " .. config.cmd[1] .. " not found (:Sync installs lua_ls)", vim.log.levels.WARN)
   end
