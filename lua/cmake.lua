@@ -176,7 +176,9 @@ end
 -- Teach cmake-tools about the configurations of multi-config presets.
 local debuggable = variants.debuggable
 variants.debuggable = function(variant, cwd)
-  return vim.tbl_contains(configurations() or {}, variant) or debuggable(variant, cwd)
+  local preset, types = configure_preset(), configurations()
+  if preset and not types then return preset:get_build_type() == variant end
+  return vim.tbl_contains(types or {}, variant) or debuggable(variant, cwd)
 end
 
 local select_build_type = tools.select_build_type
