@@ -7,9 +7,6 @@ if [ -z "${LUA}" ]; then
   LUA="${HOME}/.local/share/nvim/lua-language-server/bin/lua-language-server"
 fi
 
-lsp add lua_ls \
-  --command "${LUA}" \
-  --filetypes lua \
-  --root-markers .git --root-markers .luarc.json
+lsp add lua --command "${LUA}" --filetypes lua --root-markers .git --root-markers .luarc.json
 
 option context-path "${TOP}/crush.md"
