@@ -34,8 +34,8 @@ commands and `ace` in Lua, never a literal path.
 - `after/syntax/{c,cpp}.lua`: TODO-style comment tags, inline `code`, Markdown
   inline markup (`*italic*`, `**bold**`, `***bold italic***`, `~strike~`) and the
   80-column `///` overflow. `after/syntax/gitcommit.lua`: commit message rules.
-- `after/queries/`: treesitter additions for GitHub-style Markdown comments and
-  the inline-code backticks.
+- `after/queries/`: treesitter additions for GitHub-style Markdown comments,
+  the inline-code backticks and CMake comment tags (via `lua/tags.lua`).
 - `ace` and `TabClick` are the custom globals.
 - `readme.md` is the user-facing keymap reference: change it in the same edit as a keymap.
 - `.gitignore` ignores `/*` and whitelists tracked files, so a new root file needs `!/<name>` there.

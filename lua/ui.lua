@@ -41,6 +41,12 @@ require("tokyonight").setup({
     hl.WhichKeyNormal       = { link  = "NormalFloat" }
     hl.WhichKeyTitle        = { link  = "NormalFloat" }
 
+    -- CMake comment tags reuse the C/C++ comment tag colors.
+    hl["@comment.todo.cmake"]    = { link = "DiagnosticWarn" }
+    hl["@comment.note.cmake"]    = { link = "DiagnosticOk" }
+    hl["@comment.warning.cmake"] = { fg    = "#ff9e64" }
+    hl["@comment.error.cmake"]   = { link = "DiagnosticError" }
+
     -- Statusline segments use these groups; the mode chip reuses them as its background.
     for name, fg in pairs({
       Branch   = "#9ece6a",

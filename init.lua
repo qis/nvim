@@ -109,6 +109,7 @@ autocmd("FileType", {
       vim.bo[args.buf].syntax = args.match
       return
     end
+    if args.match == "cmake" then require("tags").register() end
     pcall(vim.treesitter.start, args.buf)
   end,
 })
