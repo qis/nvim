@@ -35,7 +35,7 @@ vim.opt.updatetime = 300
 vim.opt.viewoptions = "cursor,folds,slash,unix"
 vim.opt.winblend = 0
 vim.opt.wrap = true
-vim.lsp.log.set_level("off")
+vim.lsp.log.set_level("error")
 
 -- Disable built-in file explorer.
 vim.g.loaded_netrw = 1

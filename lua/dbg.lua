@@ -122,8 +122,11 @@ return function(tools)
 
   local function restore(buf)
     for _, bp in ipairs(read_store()[api.nvim_buf_get_name(buf)] or {}) do
-      breakpoints.set({ condition = bp.condition, hit_condition = bp.hitCondition, log_message = bp.logMessage },
-        buf, bp.line)
+      breakpoints.set({
+        condition = bp.condition,
+        hit_condition = bp.hitCondition,
+        log_message = bp.logMessage,
+      }, buf, bp.line)
     end
   end
 
@@ -139,8 +142,12 @@ return function(tools)
       local name = api.nvim_buf_get_name(buf)
       if name ~= "" and vim.bo[buf].buftype == "" and api.nvim_buf_is_loaded(buf) then
         saved[name] = current[buf] and vim.tbl_map(function(bp)
-          return { line = bp.line, condition = bp.condition, hitCondition = bp.hitCondition,
-            logMessage = bp.logMessage }
+          return {
+            line = bp.line,
+            condition = bp.condition,
+            hitCondition = bp.hitCondition,
+            logMessage = bp.logMessage,
+          }
         end, current[buf])
       end
     end
