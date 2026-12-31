@@ -213,8 +213,8 @@ end
 
 function M.status()
   if not M.preset_label then return "" end
-  local parts = { " " .. M.preset_label }
-  if M.config then parts[#parts + 1] = " " .. M.config end
+  local parts = { " " .. M.preset_label:lower() }
+  if M.config then parts[#parts + 1] = " " .. M.config:lower() end
   local target = tools.get_build_target()
   if target and #target > 0 then parts[#parts + 1] = "󱌣 " .. table.concat(target, ", ") end
   local launch = tools.get_launch_target()
