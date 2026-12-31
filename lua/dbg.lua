@@ -320,15 +320,10 @@ return function(tools)
     end)
   end
 
-  -- Projects may replace the adapter setup via res/nvim.lua.
-  -- Without an override, use ACE's lldb-dap.
+  -- Projects may extend the adapter setup via res/nvim.lua.
+  require("ace").setup_adapter()
   local overrides = uv.cwd() .. "/res/nvim.lua"
   if uv.fs_stat(overrides) then
     dofile(overrides)
-  else
-    dap.adapters.lldb = {
-      type = "executable",
-      command = ace .. "/bin/lldb-dap",
-    }
   end
 end

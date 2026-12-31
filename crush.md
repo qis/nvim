@@ -25,9 +25,10 @@ commands and `ace` in Lua, never a literal path.
   its keys only when it is available and the sheet follows.
 - On demand: `find.lua` (fzf-lua), `tree.lua` (neo-tree), `term.lua` (shell and
   output floats), `lsp.lua`, `sync.lua`.
-- CMake projects: `cmake.lua`, `dbg.lua` (nvim-dap and dap-view), `ansi.lua`
-  (ANSI colours in the REPL), `run.lua` (program output float). `dbg.lua` loads
-  the project's `res/nvim.lua` to override the adapter setup.
+- CMake projects: `cmake.lua`, `dbg.lua` (nvim-dap and dap-view), `ace.lua`
+  (generic lldb-dap and cmake-run hooks), `ansi.lua` (ANSI colours in the REPL),
+  `run.lua` (program output float). `dbg.lua` loads the project's `res/nvim.lua`
+  to extend the adapter and runner setup.
 - C and C++ never use treesitter: they get Vim's regex syntax, plus clangd for
   C++. Treesitter covers lua, markdown, markdown_inline, cmake, make, glsl,
   json/json5, sh/bash and markdown fenced-code injections.

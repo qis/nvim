@@ -253,6 +253,7 @@ for lhs, map in pairs({
   vim.keymap.set("n", lhs, map[1], { desc = map[2] })
 end
 
+require("ace").wrap_run(tools)
 require("dbg")(tools)
 
 refresh()
