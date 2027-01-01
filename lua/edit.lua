@@ -9,8 +9,18 @@ map("n", "y", "yl", { desc = "Yank character" })
 map("n", "<Insert>", '"*p')
 map("i", "<Insert>", function() api.nvim_paste(fn.getreg("*"), false, -1) end)
 map("i", "<A-d>", "<C-o>dw")
-map("n", "<C-l>", "<Cmd>nohlsearch<CR>")
-map("i", "<C-l>", "<C-o><Cmd>nohlsearch<CR>")
+local function clear()
+  vim.cmd.nohlsearch()
+  if not package.loaded["gitsigns"] then return end
+  local buf = api.nvim_get_current_buf()
+  if vim.bo[buf].buftype ~= "" or api.nvim_buf_get_name(buf) == "" then return end
+  -- Reattach to reread the git index; refresh() keeps the stale index object.
+  local gitsigns = require("gitsigns")
+  gitsigns.detach(buf)
+  gitsigns.attach({ bufnr = buf, trigger = "manual" })
+end
+
+map({ "n", "i" }, "<C-l>", clear)
 map({ "n", "x" }, "<C-Up>", "<C-y>")
 map({ "n", "x" }, "<C-Down>", "<C-e>")
 map("i", "<C-Up>", "<C-o><C-y>")

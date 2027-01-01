@@ -31,7 +31,7 @@ in a directory with `CMakeLists.txt`.
 | nivt | `C-Up/Down   ` | Scroll one line up/down
 | ni   | `A-Left/Right` | Previous/next buffer tab
 | ni   | `A-Up/Down   ` | Move buffer tab left/right
-| ni   | `C-l         ` | Clear search highlights
+| ni   | `C-l         ` | Clear search and refresh git signs
 | n    | `Esc         ` | Close popups, quickfix and debug view
 | n    | `Ins         ` | Paste (also in insert mode)
 | n    | `Tab         ` | Next window
